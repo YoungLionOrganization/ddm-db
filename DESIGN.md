@@ -1,12 +1,62 @@
-# Teknik dayanaklar
+# ddm-db design requirements and engineering notes
 
-Aşağıdaki bölümler özgün taslaktan alınmıştır. Örnek ID ve byte düzenlerinin durumu merkezi karar kaydında izlenir.
+The worked guidance below expands the architecture brief for this component. The numbered sections that follow preserve its requirements, examples and draft alternatives. Consult the [decision report](https://github.com/YoungLionOrganization/ddm-spec/blob/main/DECISIONS.md) before treating a proposed allocation or encoding as stable.
+
+## Database engineering notes
+
+These workflows describe proposed implementation contracts and test oracles. Numeric page IDs, generations, and log positions below identify events in examples. The specification owns wire encodings and ID assignments. The database roadmap identifies the evidence needed to claim each capability.
+
+### Following one row through a relocation
+
+Consider a table with logical record R17, a UINT primary key of 256, and a secondary key of `west`. A catalog entry maps a table ID and schema version to storage and index roots. At snapshot S, both indexes resolve to R17, whose current physical address is page 8, slot 2, generation 4.
+
+1. A writer replaces a short field with a longer value and changes the secondary key to `north`. Resolve R17 through the same snapshot used for constraint checks. Estimate encoded length using checked arithmetic before reserving storage.
+2. If the payload no longer fits, allocate a suitable page or overflow chain. Keep the record ID stable. Stage a new version and location, update the mapping, and stage removal/addition of the relevant index keys under the same transaction. The old version must remain reachable for any reader still entitled to it.
+3. Publish the transaction according to the chosen recovery protocol. A new reader can query `north`; under snapshot isolation a reader pinned at S can still query `west`. A full scan provides the expected row set for each view.
+4. Reclaim old storage after its snapshot and recovery obligations expire. Reusing the slot changes its generation. Resolving the old physical address must give a stale-reference outcome even if its payload bytes happen to decode successfully.
+
+Growth without a primary-key change, failed unique checks, repeated growth through multiple pages, and rollback after allocation exercise different points in this workflow. Page verification checks header bounds, slot directory fit, slot extents, and overflow links before reading payloads. Record a failure with its page identity and reproducible image.
+
+### Durability and the acknowledgment boundary
+
+For the proposed synchronous WAL model, the engine must make the necessary journal records durable before flushing dependent data pages. A successful commit reply requires a durable commit decision. The storage policy still needs to specify which flushes and ordering guarantees satisfy those rules on each supported platform.
+
+| Last event known to be durable | What a restart should establish under this model |
+|---|---|
+| Updates for A, no valid commit for A | Discard or undo A according to the recovery algorithm. A previously flushed uncommitted update cannot become visible. |
+| Commit for A, no client acknowledgment observed | Recover all of A. The client may need to determine the outcome before retrying a non-idempotent operation. |
+| Commit and acknowledgment for A, data page still old | Replay the necessary journal records and restore all table, index, and catalog mutations for A. |
+| New data pages written during checkpoint, checkpoint publication incomplete | Select the last valid recovery metadata and retain enough journal history to replay from it. |
+| Recovery interrupted partway through replay | A subsequent recovery returns the same committed logical contents as an uninterrupted recovery. |
+
+Construct crash fixtures from a known durable base image and a workload with an external transaction ledger. Keep the event order, acknowledged transaction IDs, and the precise classes of writes guaranteed persistent by the simulated failure. Check visibility using an independent expected-state calculation. Index/table agreement alone would miss a bug that drops the same acknowledged row from both. A process kill can leave operating-system buffers intact, so record the failure model alongside each report.
+
+A truncated last journal frame and an invalid checksum in the middle of a claimed durable sequence require separate treatment. The second can invalidate the chain leading to a known commit. Validate the segment sequence and checkpoint dependency before selecting a recovery point. Publish a diagnostic and preserve the original image when a promised durable state cannot be reconstructed.
+
+### Reading through an index under MVCC
+
+Test the reader, index, and garbage collector with a pair of keys and two simultaneous snapshots. Start a snapshot transaction R1, update key A to B in writer W, commit W, then open R2. R1 must see A and R2 must see B under the proposed snapshot contract. The index may carry versioned entries or locate candidates that the executor rechecks against visible records. In either design, the scan and index must agree on both snapshots, including during compaction. Keep a record of the oldest pinned snapshot before reclaiming versions. Supply separate expected outcomes for statement-scoped read committed if the engine offers it.
+
+When planning a migration, classify the observable change. A field rename can keep its logical ID if the schema contract permits it. Widening a UINT can require new row bytes while preserving numeric equality. Changing collation can require an index rebuild even when the row bytes stay identical. Bind a prepared query to the schema and comparator revisions it used. Define how a subsequent execution rebinds, continues against an old revision, or reports an incompatible change.
+
+### Query equivalence and capability negotiation
+
+For an example query returning IDs where a nested attribute is absent, build rows that cover an omitted field, explicit NULL, an empty string, and duplicate nonempty strings. Publish the expected logical rows under the selected presence rules. On the same snapshot, run a full scan, an index candidate plan with visibility and predicate rechecks, and a column projection if available. Compare multiplicity, declared result types, and ordered values when a total ordering was requested. Equal UINT values can occupy different widths in separate row groups. Hashing, range lookups, group keys, and joins must use equivalent logical semantics across those groups.
+
+A table's engine descriptor should identify the operations it can execute, its snapshot model, and its ability to join a coordinated transaction. Bind the complete set of participants before the first write. For example, if a row engine and an experimental sorted-run engine cannot commit atomically together, reject their multi-table write and verify that neither table, index, nor catalog changed. Check support for reads separately so a valid read-only plan can still be selected.
+
+### Restoring and verifying a backup
+
+Start from a declared consistent snapshot and capture the catalog version, reachable segment identities, checksums, and any required journal range. While copying, pin the segments and versions the snapshot needs. Restore into an empty location and verify the manifest and required segments before exposing the restored database. Complete any required journal replay. Compare row counts, primary keys, secondary lookups, and catalog references with a logical inventory taken at the snapshot. A write committed after that snapshot must have the visibility specified by the backup contract.
+
+Exercise restore with a missing segment, a mismatched incremental base, and a retained but damaged journal range. Record which check rejected each image and whether opening the original database still succeeds. For an interrupted restore, document how a retry identifies an incomplete destination. File organization, incremental chain identity, and publication of an entire restored database remain decisions for the format and storage owners.
+
+---
 
 # 18. RowPageDDM
+Optimize RowPageDDM for disk-based record management and the OLTP storage engine of DDM DB.
 
-RowPageDDM disk tabanlı kayıt yönetimi ve DDM DB'nin OLTP storage engine'i için optimize edilmelidir.
-
-Slotted page mimarisi kullan.
+Use slotted pages.
 
 ```text
 PAGE START
@@ -24,9 +74,9 @@ PAGE START
 PAGE END
 ```
 
-Page boyutu configurable olmalıdır.
+Page size must be configurable.
 
-Örnek page boyutları:
+Example page sizes
 
 ```text
 4 KiB
@@ -36,9 +86,9 @@ Page boyutu configurable olmalıdır.
 64 KiB
 ```
 
-Bu değerler zorunlu tek seçenekler olmamalıdır.
+Support sizes beyond these examples.
 
-Page header aşağıdaki bilgileri içerebilir:
+A page header may contain the following information.
 
 ```text
 PAGE_ID
@@ -70,7 +120,7 @@ RECORD_METADATA
 FIELD_PAYLOAD
 ```
 
-32 byte'lık basitleştirilmiş page örneği:
+Simplified 32-byte page example
 
 ```text
 0000: 01 01 02 00 10 00 16 00
@@ -80,30 +130,28 @@ FIELD_PAYLOAD
 001B: 01 01 01 00 19
 ```
 
-Bu örnekte ilk 8 byte header, sonraki 8 byte slot directory'dir.
+The first 8 bytes form the header. The next 8 bytes form the slot directory.
 
-Record konumu değişse bile slot identity korunabilmelidir.
+Slot identity must survive record relocation.
 
-Bir STRING veya UINT genişlediğinde:
+When a STRING or UINT grows, follow these steps.
 
-1. Mevcut slot kapasitesini kontrol et.
-2. Page free space kontrolü yap.
-3. Gerekirse record relocate et.
-4. Slot offset'ini güncelle.
-5. Gerekirse overflow page kullan.
-6. Referans bütünlüğünü koru.
-7. Transaction ve recovery metadata'sını güncelle.
+1. Check the current slot capacity.
+2. Check the free space on the page.
+3. Relocate the record if necessary.
+4. Update the slot offset.
+5. Use an overflow page if needed.
+6. Preserve referential integrity.
+7. Update transaction and recovery metadata.
 
-Page compaction, fragmentation, free-space map ve vacuum mekanizmaları geliştir.
+Develop mechanisms for page compaction, fragmentation management, free-space maps, and vacuuming.
 
 ---
 
-
 # 19. ColumnarDDM
+ColumnarDDM must organize physical storage by column.
 
-ColumnarDDM satırları değil sütunları fiziksel olarak saklamalıdır.
-
-Örnek veri:
+Example data
 
 ```text
 id       name      age
@@ -112,7 +160,7 @@ id       name      age
 65536    Çağ       21
 ```
 
-Mantıksal schema:
+Logical schema
 
 ```text
 id:   UINT
@@ -138,9 +186,9 @@ age:
     WIDTH = 1
 ```
 
-TYPE schema üzerinden biliniyorsa column directory içerisinde yeniden saklanması zorunlu değildir.
+If the schema determines TYPE, the column directory may omit it.
 
-Self-describing column section'larında bağımsız TYPE tanımı bulunabilir. Bu durum gerekli context'e göre belirlenmelidir.
+A self-describing column section may include an independent TYPE definition. Determine whether one is needed from the context in which the section must be read.
 
 ## 19.1. Columnar layout
 
@@ -161,7 +209,7 @@ COLUMN_DIRECTORY
 COLUMN_BLOCKS
 ```
 
-Gerekirse column descriptor TYPE veya TYPE_REFERENCE içerebilir.
+A column descriptor may include TYPE or TYPE_REFERENCE when needed.
 
 ## 19.2. UINT column
 
@@ -175,9 +223,9 @@ COUNT = 3
 00 00 01
 ```
 
-Payload boyutu 9 byte.
+The payload occupies 9 bytes.
 
-TYPE ve WIDTH her VALUE için tekrarlanmaz.
+Individual values omit TYPE and WIDTH.
 
 ## 19.3. STRING column
 
@@ -202,9 +250,9 @@ Data:
 C3 87 61 C4 9F
 ```
 
-Offset table 8 byte, STRING data 11 byte.
+The offset table occupies 8 bytes and the STRING data occupies 11 bytes.
 
-Toplam 19 byte.
+The total is 19 bytes.
 
 ## 19.4. Nullable UINT column
 
@@ -233,19 +281,19 @@ Data:
 14 00 15
 ```
 
-Tam payload:
+Complete payload
 
 ```text
 05 14 00 15
 ```
 
-NULL slot içerisindeki `00` VALUE olarak yorumlanmamalıdır.
+The `00` in the NULL slot must never be interpreted as a VALUE.
 
-## 19.5. Tam ColumnarDDM binary örneği
+## 19.5. Complete ColumnarDDM binary example
 
-Bu örnekte bağımsız okunabilen column descriptor'ları için TYPE alanı bulunmaktadır.
+Each column descriptor in this example includes a TYPE field so that it can be read independently.
 
-Yerel encoding kodları:
+Local encoding codes
 
 ```text
 01 = FIXED_WIDTH
@@ -269,7 +317,7 @@ Column directory:
 03 03 03 01 00 3C 00 04 00
 ```
 
-Directory'deki her entry:
+Each directory entry has this layout.
 
 ```text
 FIELD_ID | TYPE | ENCODING | WIDTH | OFFSET | LENGTH
@@ -284,15 +332,15 @@ Payload:
 0030: 00 41 6C 69 45 63 65 C3 87 61 C4 9F 05 14 00 15
 ```
 
-Toplam 64 byte.
+The total is 64 bytes.
 
-Global header ve registry'ler dahil değildir.
+This size excludes the global header and registries.
 
-Bu örneğin optimize edilmiş, schema-dependent versiyonunda TYPE alanları column directory'den de kaldırılabilir.
+An optimized, schema-dependent version of this example may omit the TYPE fields from the column directory as well.
 
 ## 19.6. Row groups
 
-Bir milyon kaydı tek bir column block olarak saklama zorunluluğu olmamalıdır.
+It must be possible to store one million records across multiple column blocks.
 
 ```text
 ROW_GROUP 0
@@ -308,16 +356,16 @@ ROW_GROUP 3
     id WIDTH = 4
 ```
 
-Mantıksal column tipi bütün gruplarda UINT kalır.
+The logical column type remains UINT across all groups.
 
-Her row group kendi encoding ve compression metadata'sına sahip olabilir.
+Each row group may carry its own encoding and compression metadata.
 
-ColumnarDDM aşağıdaki özellikleri desteklemelidir:
+ColumnarDDM must support the following features.
 
 - Column projection.
 - Predicate pushdown.
 - Zone maps.
-- Block-level minimum ve maximum.
+- Block-level minimum and maximum.
 - Null counts.
 - Dictionary statistics.
 - Vectorized scanning.
@@ -333,20 +381,18 @@ ColumnarDDM aşağıdaki özellikleri desteklemelidir:
 - Update delta blocks.
 - Compaction.
 
-Nested LIST ve RECORD column'ları için parent-child offset, presence ve validity ilişkileri tasarlanmalıdır.
+For nested LIST and RECORD columns, define the parent-child relationships for offsets, presence, and validity.
 
-Variable-width STRING güncellemeleri bütün dosyanın yeniden yazılmasına neden olmamalıdır. Block-level replacement veya delta storage değerlendir.
+Updating a variable-width STRING must be possible without rewriting the entire file. Evaluate block-level replacement or delta storage.
 
 ---
 
-
 # 20. KeyValueDDM
+KeyValueDDM must optimize direct access to a VALUE by key.
 
-KeyValueDDM doğrudan key üzerinden VALUE erişimini optimize etmelidir.
+A key can have types other than STRING.
 
-Key yalnızca STRING olmak zorunda değildir.
-
-Geçerli key tipleri arasında:
+Valid key types may include:
 
 ```text
 STRING
@@ -357,9 +403,7 @@ TUPLE
 Supported custom canonical types
 ```
 
-bulunabilir.
-
-Heterogeneous key-value entry örneği:
+Example of a heterogeneous key-value entry:
 
 ```text
 KEY_TYPE | KEY_LENGTH | KEY
@@ -373,9 +417,9 @@ Binary:
 05 01 00 62 | 03 02 00 00 01
 ```
 
-Key ve VALUE tipleri ortak descriptor üzerinden belirlenebiliyorsa TYPE kaldırılmalıdır.
+Omit TYPE when a shared descriptor determines the key and VALUE types.
 
-KeyValueDDM aşağıdaki bileşenleri içerebilir:
+KeyValueDDM may include the following components:
 
 ```text
 HASH_DIRECTORY
@@ -385,20 +429,18 @@ OVERFLOW_STORAGE
 FREE_SPACE_MANAGER
 ```
 
-Hash çakışmaları yalnızca hash karşılaştırılarak çözülemez; mantıksal key equality de doğrulanmalıdır.
+Resolving a hash collision requires checking logical key equality as well as comparing hashes.
 
-Value büyüdüğünde relocation veya append-only update kullanılabilir.
+When a value grows, the implementation may relocate it or use an append-only update.
 
-Persistent hash table, dynamic resizing, bucket splitting ve collision management geliştir.
+Develop a persistent hash table with dynamic resizing, bucket splitting, and collision management.
 
 ---
 
-
 # 21. IndexDDM
+IndexDDM must represent persistent index data structures.
 
-IndexDDM kalıcı indeks veri yapılarını temsil etmelidir.
-
-Aşağıdaki index türleri değerlendirilmeli ve ortak bir Index Profile altyapısına bağlanmalıdır:
+Evaluate the following index types and integrate them into a common Index Profile infrastructure:
 
 ```text
 BTree
@@ -414,7 +456,7 @@ NestedPath
 Unique
 ```
 
-B+ Tree leaf örneği:
+Example of a B+ tree leaf:
 
 ```text
 KEY_TYPE = UINT
@@ -426,17 +468,17 @@ ENTRY_COUNT = 3
 00 00 01 | 06
 ```
 
-Her entry:
+Each entry has this layout:
 
 ```text
 KEY | RECORD_REFERENCE
 ```
 
-Common key type ve width metadata'da bulunduğu için her key'in başında tekrar TYPE veya LENGTH bulunmaz.
+The metadata specifies the common key type and width, so individual keys carry no TYPE or LENGTH prefix.
 
-Variable-width key'ler için offset table veya length-prefixed entries kullanılabilir.
+Variable-width keys may use an offset table or length-prefixed entries.
 
-IndexDDM şunları desteklemelidir:
+IndexDDM must support:
 
 - Internal nodes.
 - Leaf nodes.
@@ -455,13 +497,13 @@ IndexDDM şunları desteklemelidir:
 - Transaction visibility.
 - Recovery.
 
-Little-endian byte dizilerini doğrudan lexicographic şekilde karşılaştırarak integer sıralaması yapma.
+Do not sort integers by directly comparing their little-endian byte sequences lexicographically.
 
-Comparator mantıksal veri tipini anlamalıdır.
+The comparator must understand the logical data type.
 
-Aynı UINT değerinin farklı fiziksel genişlikleri mantıksal olarak eşit kabul edilmelidir.
+Different physical widths for the same UINT value must compare as logically equal.
 
-Örnek:
+Example:
 
 ```text
 01
@@ -469,16 +511,14 @@ Aynı UINT değerinin farklı fiziksel genişlikleri mantıksal olarak eşit kab
 01 00 00
 ```
 
-Bunların tamamı UINT 1 değeridir.
+All three encodings represent the UINT value 1.
 
 ---
 
-
 # 22. SortedRunDDM
+SortedRunDDM is an immutable sorted segment format for LSM trees and log-structured storage engines.
 
-SortedRunDDM LSM-tree ve log-structured storage engine'ler için immutable sorted segment formatıdır.
-
-Mimari:
+Architecture:
 
 ```text
 Mutable MemTable
@@ -493,7 +533,7 @@ SortedRunDDM Segment
 Compaction
 ```
 
-Her segment:
+Each segment may contain:
 
 ```text
 RUN_HEADER
@@ -504,49 +544,45 @@ BLOCK_STATISTICS
 FOOTER
 ```
 
-içerebilir.
-
-Entry örneği:
+Example entry:
 
 ```text
 KEY_LENGTH | KEY | SEQUENCE | OPERATION
 VALUE_TYPE | VALUE_LENGTH | VALUE
 ```
 
-Key type ortak descriptor'dan alınabilir.
+The key type may come from a shared descriptor.
 
-PUT ve DELETE operation'ları desteklenmelidir.
+Support both PUT and DELETE operations.
 
-Delete için tombstone kullanılabilir.
+A delete may use a tombstone.
 
-Version ordering açıkça tanımlanmalıdır.
+Define version ordering explicitly.
 
-Compaction:
+Compaction must:
 
-- Eski sürümleri birleştirmeli.
-- Aktif snapshot'ların ihtiyaç duyduğu sürümleri korumalı.
-- Tombstone'ları erken silmemeli.
-- Crash-safe olmalı.
-- Manifest güncellemesi atomik olmalı.
+- Merge older versions.
+- Preserve versions required by active snapshots.
+- Avoid discarding tombstones prematurely.
+- Be crash-safe.
+- Update the manifest atomically.
 
-Read amplification, write amplification ve space amplification benchmark'ları hazırlanmalıdır.
+Prepare benchmarks for read amplification, write amplification, and space amplification.
 
 ---
 
-
 # 23. JournalDDM
+Use JournalDDM for DDM DB's crash recovery and durability infrastructure.
 
-JournalDDM, DDM DB'nin crash recovery ve durability altyapısı için kullanılmalıdır.
+Use append-only, framed journal records.
 
-Append-only framed journal records kullan.
-
-Örnek:
+Example:
 
 ```text
 LSN | TX_ID | OPERATION | LENGTH | PAYLOAD | CHECKSUM
 ```
 
-Operation türleri:
+Operation types:
 
 ```text
 BEGIN
@@ -560,7 +596,7 @@ PAGE_UPDATE
 COMPENSATION
 ```
 
-Basitleştirilmiş binary fragment:
+Simplified binary fragment:
 
 ```text
 64 00 00 | 07 | 01 | 00 00
@@ -568,38 +604,34 @@ Basitleştirilmiş binary fragment:
 66 00 00 | 07 | 03 | 00 00
 ```
 
-Gerçek implementation'da:
+The implementation must precisely define:
 
 - Record framing.
 - Journal version.
 - Transaction identity.
-- Target record veya page identity.
-- Undo ve redo bilgileri.
+- Target record or page identity.
+- Undo and redo information.
 - Checksums.
 - Truncated record detection.
 - Segment sequence.
 - Flush ordering.
 
-kesin olarak tanımlanmalıdır.
+JournalDDM alone provides no transaction guarantees.
 
-JournalDDM tek başına transaction garantisi vermez.
-
-Recovery algoritması, transaction manager, durable commit policy ve işletim sistemi flush davranışıyla birlikte tasarlanmalıdır.
+Design the recovery algorithm in conjunction with the transaction manager, the durable commit policy, and the operating system's flush behavior.
 
 ---
 
-
 # 24. EventDDM
+EventDDM stores the application's logical events.
 
-EventDDM uygulamanın mantıksal olaylarını saklar.
+Keep JournalDDM and EventDDM separate.
 
-JournalDDM ile EventDDM birbirinden ayrılmalıdır.
+JournalDDM serves physical or logical database recovery.
 
-JournalDDM fiziksel veya logical database recovery amaçlıdır.
+EventDDM records domain event history.
 
-EventDDM domain event history amaçlıdır.
-
-Örnek:
+Example:
 
 ```text
 InitialValue = 100
@@ -617,9 +649,9 @@ EVENT_ID | OBJECT_REF | TYPE | LENGTH | VALUE
 03 01 03 01 00 05
 ```
 
-Event payload type event schema'da önceden belirlenmişse TYPE tekrar edilmemelidir.
+Omit TYPE when the event schema specifies the event payload type in advance.
 
-EventDDM:
+EventDDM must be able to support:
 
 - Event ordering.
 - Event ID.
@@ -631,18 +663,14 @@ EventDDM:
 - Idempotency metadata.
 - Retention policy.
 
-destekleyebilmelidir.
-
-Replay sırasında rastgele harici yan etkiler oluşmamalıdır.
+Replay must avoid arbitrary external side effects.
 
 ---
 
-
 # 25. GraphDDM
+GraphDDM must represent data as an object graph.
 
-GraphDDM veriyi nesne grafiği olarak temsil etmelidir.
-
-Object'ler birbirine referans verebilmeli ve cyclic graph desteklenmelidir.
+Objects must be able to reference each other, and GraphDDM must support cyclic graphs.
 
 ```text
 OBJECT 01 -> OBJECT 02
@@ -682,7 +710,7 @@ Entry:
 SOURCE_REF | EDGE_TYPE | TARGET_REF
 ```
 
-GraphDDM aşağıdaki özellikleri değerlendirmelidir:
+Evaluate the following features for GraphDDM:
 
 - Directed edges.
 - Undirected edges.
@@ -700,18 +728,16 @@ GraphDDM aşağıdaki özellikleri değerlendirmelidir:
 - Lazy reference resolution.
 - Garbage collection.
 
-Decoder cyclic graph oluşturabilmek için önce object identity'leri oluşturabilir, ardından referansları resolve edebilir.
+To construct a cyclic graph, the decoder may establish object identities first and then resolve references.
 
-Reference çözümleme recursive stack exhaustion oluşturmamalıdır.
+Reference resolution must avoid exhausting the stack through recursion.
 
 ---
 
-
 # 31. SparseDDM
+Develop SparseDDM for data structures in which most values are default or empty.
 
-SparseDDM büyük bölümünde default veya boş değer bulunan veri yapıları için geliştirilmelidir.
-
-Örnek:
+Example:
 
 ```text
 [0, 0, 0, 256, 0, 0, 0, 1000, 0, 0]
@@ -734,13 +760,13 @@ Payload:
 07 00 | E8 03
 ```
 
-Her entry:
+Each entry has this layout:
 
 ```text
 INDEX | VALUE
 ```
 
-SparseDDM şu alt düzenleri değerlendirmelidir:
+Evaluate the following layouts for SparseDDM:
 
 ```text
 COORDINATE
@@ -752,20 +778,18 @@ DEFAULT_EXCEPTIONS
 SPARSE_TENSOR
 ```
 
-DEFAULT VALUE ile MISSING VALUE ve NULL birbirinden ayrılmalıdır.
+Distinguish DEFAULT VALUE, MISSING VALUE, and NULL.
 
-Sparse encoding yalnızca gerçek alan kazancı sağladığı durumlarda seçilmelidir.
+Select sparse encoding only when it saves space.
 
-Optimizer density, index width ve VALUE width üzerinden maliyet analizi yapmalıdır.
+The optimizer must analyze cost using density, index width, and VALUE width.
 
 ---
 
-
 # 32. TimeSeriesDDM
+TimeSeriesDDM must optimize time-based measurements and events.
 
-TimeSeriesDDM zamanla ilişkili ölçümleri ve olayları optimize etmelidir.
-
-Örnek:
+Example:
 
 ```text
 Timestamp   Value
@@ -799,14 +823,14 @@ Timestamp:
 timestamp(i) = base + i * interval
 ```
 
-Düzensiz zaman aralıkları için delta kullanılabilir:
+Irregular time intervals may use deltas:
 
 ```text
 BASE = 1000
 DELTAS = [60, 70, 60]
 ```
 
-TimeSeriesDDM:
+Evaluate the following features for TimeSeriesDDM:
 
 - Fixed interval.
 - Irregular interval.
@@ -823,22 +847,18 @@ TimeSeriesDDM:
 - Adaptive integer width.
 - Floating-point compression.
 
-özelliklerini değerlendirmelidir.
+Explicitly define the metadata for the timestamp unit and epoch.
 
-Timestamp birimi ve epoch metadata'sı açıkça tanımlanmalıdır.
-
-Signed timestamp ve pre-epoch değerleri desteklenmelidir.
+Support signed timestamps and pre-epoch values.
 
 ---
 
-
 # 33. TensorDDM
+Develop TensorDDM for multidimensional numerical data structures.
 
-TensorDDM çok boyutlu sayısal veri yapıları için geliştirilmelidir.
+Keep the element type independent of its physical width.
 
-Element type ile fiziksel width birbirinden ayrılmalıdır.
-
-Örnek matrix:
+Example matrix:
 
 ```text
 1  256   2
@@ -862,7 +882,7 @@ Payload:
 03 00 E8 03 04 00
 ```
 
-TensorDDM aşağıdaki layout'ları destekleyebilmelidir:
+TensorDDM must be able to support these layouts:
 
 ```text
 ROW_MAJOR
@@ -874,11 +894,11 @@ SPARSE
 RAGGED
 ```
 
-Her tile farklı fiziksel width kullanabilir.
+Each tile may use a different physical width.
 
-Mantıksal element type değişmemelidir.
+The logical element type must remain the same.
 
-Tensor metadata'sı aşağıdaki bilgileri içerebilir:
+Tensor metadata may include:
 
 - Shape.
 - Rank.
@@ -894,22 +914,20 @@ Tensor metadata'sı aşağıdaki bilgileri içerebilir:
 - Sparse index.
 - Compression.
 
-Tensor shape çarpımları ve stride hesapları güvenli arithmetic ile yapılmalıdır.
+Use safe arithmetic for tensor shape products and stride calculations.
 
-DDM arbitrary-width integer'ları saklayabilse de donanımın bütün genişlikleri doğrudan işleyebileceği varsayılmamalıdır.
+DDM can store arbitrary-width integers. Do not assume that hardware can process every width directly.
 
-GPU interoperability ayrı bir fiziksel uyumluluk katmanı olmalıdır.
+GPU interoperability must use a separate physical compatibility layer.
 
 ---
 
+# 43. DDM Database Engine — Overall vision
+DDM DB must be a standalone database engine.
 
-# 43. DDM Database Engine — Genel vizyon
+Its responsibilities must extend beyond opening a large StandardDDM file and loading every record into RAM.
 
-DDM DB bağımsız bir veritabanı motoru olmalıdır.
-
-DDM DB yalnızca büyük bir StandardDDM dosyasını açıp bütün kayıtları RAM'e yükleyen bir kütüphane olmamalıdır.
-
-Gerçek database engine mimarisine sahip olmalıdır.
+It must have a full database engine architecture.
 
 ```text
 DDM DATABASE
@@ -951,20 +969,18 @@ DDM DATABASE
           File Manager
 ```
 
-DDM DB, DDM Core'un mantıksal tip sistemini değiştirmemelidir.
+DDM DB must preserve the logical type system of DDM Core.
 
-DDM DB için ayrıca UINT8, UINT16, INT64 gibi yeni mantıksal tipler oluşturma.
+Do not introduce new logical types such as UINT8, UINT16, or INT64 specifically for DDM DB.
 
-Bir tablo fiziksel storage profile seçebilmelidir.
+Each table must be able to select its physical storage profile.
 
 ---
 
-
 # 44. Database Catalog
+The Database Catalog must be persistent and versioned.
 
-Database Catalog kalıcı ve versioned olmalıdır.
-
-Aşağıdaki metadata tutulmalıdır:
+Store the following metadata.
 
 ```text
 DATABASE_ID
@@ -979,9 +995,9 @@ CONSTRAINTS
 STATISTICS
 ```
 
-Catalog'un kendisi SchemaDDM, RowPageDDM veya başka uygun DDM profilleri kullanabilir.
+The catalog itself may use SchemaDDM, RowPageDDM, or other suitable DDM profiles.
 
-System Catalog içerisinde aşağıdaki kavramlar bulunmalıdır:
+The System Catalog must represent the following concepts.
 
 ```text
 Databases
@@ -1000,26 +1016,24 @@ Permissions
 Statistics
 ```
 
-Catalog değişiklikleri transaction-safe olmalıdır.
+Catalog changes must be transaction-safe.
 
-Database crash sonrası catalog ve data storage arasında tutarsızlık oluşmamalıdır.
+The catalog and stored data must remain consistent with each other after a database crash.
 
 ---
 
-
 # 45. DDM DB storage engines
-
 ## 45.1. Row Storage Engine
 
-Temel storage profile:
+Base storage profile
 
 ```text
 RowPageDDM
 ```
 
-OLTP kullanımına optimize edilmelidir.
+Optimize this engine for OLTP workloads.
 
-Destek:
+Required operations
 
 ```text
 INSERT
@@ -1033,15 +1047,15 @@ SECONDARY INDEX
 
 ## 45.2. Columnar Storage Engine
 
-Temel storage profile:
+Base storage profile
 
 ```text
 ColumnarDDM
 ```
 
-OLAP, aggregation ve analytical scan için optimize edilmelidir.
+Optimize this engine for OLAP, aggregation, and analytical scans.
 
-Destek:
+Required capabilities
 
 ```text
 Column projection
@@ -1056,54 +1070,54 @@ Compaction
 
 ## 45.3. Key-Value Storage Engine
 
-Temel storage profile:
+Base storage profile
 
 ```text
 KeyValueDDM
 ```
 
-Exact lookup ve düşük latency hedeflemelidir.
+Target low-latency exact lookups.
 
 ## 45.4. LSM Storage Engine
 
-Temel storage profile:
+Base storage profiles
 
 ```text
 SortedRunDDM
 JournalDDM
 ```
 
-Write-heavy sistemlere optimize edilmelidir.
+Optimize this engine for write-heavy workloads.
 
-MemTable, immutable segments, Bloom filters ve compaction kullanılabilir.
+It may use a memtable, immutable segments, Bloom filters, and compaction.
 
 ## 45.5. Graph Storage Engine
 
-Temel storage profile:
+Base storage profiles
 
 ```text
 GraphDDM
 IndexDDM
 ```
 
-Node, edge ve relationship traversal için kullanılmalıdır.
+Use this engine to traverse nodes, edges, and relationships.
 
 ## 45.6. Time-Series Storage Engine
 
-Temel storage profile:
+Base storage profiles
 
 ```text
 TimeSeriesDDM
 ColumnarDDM
 ```
 
-Timestamp range query, retention ve time partitioning desteklemelidir.
+Support timestamp range queries, retention, and time partitioning.
 
 ## 45.7. Hybrid storage
 
-Bir database içerisindeki farklı tablolar farklı storage engine kullanabilmelidir.
+Different tables in a single database must be able to use different storage engines.
 
-Örneğin:
+Example
 
 ```text
 users         -> RowPageDDM
@@ -1115,20 +1129,18 @@ measurements  -> TimeSeriesDDM
 attachments   -> BlobDDM
 ```
 
-İlk sürümde bütün storage engine'lerin transaction desteğini aynı anda tamamlamak zorunda değilsin.
+The first release need not deliver transaction support for every storage engine at once.
 
-Ancak ortak storage interface ve transaction sözleşmesini baştan doğru tasarla.
+Design the common storage interface and transaction contract from the outset.
 
-Desteklenmeyen cross-engine transaction işlemleri sessizce eksik atomicity ile gerçekleştirilmemelidir.
+An unsupported cross-engine transaction must never silently proceed with partial atomicity.
 
 ---
 
-
 # 46. Page Manager
+The Page Manager manages physical pages on disk.
 
-Page Manager disk tabanlı fiziksel page'lerin yönetiminden sorumludur.
-
-Görevleri:
+Responsibilities
 
 ```text
 Allocate page
@@ -1142,11 +1154,11 @@ Manage page generation
 Track free space
 ```
 
-Page ID fiziksel offset ile aynı olmak zorunda değildir.
+A page ID can differ from its physical offset.
 
-Page directory veya page mapping kullanılarak relocation desteklenebilir.
+A page directory or page mapping can support relocation.
 
-Page types:
+Page types
 
 ```text
 DATA_PAGE
@@ -1158,20 +1170,18 @@ LOB_PAGE
 MANIFEST_PAGE
 ```
 
-Page allocation ve free-space yönetimi crash-safe olmalıdır.
+Page allocation and free-space management must be crash-safe.
 
-Page reuse sırasında stale reference riskini azaltmak için generation kullanılabilir.
+A generation number can reduce the risk of stale references when a page is reused.
 
-Torn page, partial write ve checksum mismatch durumları ele alınmalıdır.
+Handle torn pages, partial writes, and checksum mismatches.
 
 ---
 
-
 # 47. Record Manager
+The Record Manager manages logical record identities and physical storage locations.
 
-Record Manager mantıksal kayıt kimlikleri ve fiziksel saklama konumlarından sorumludur.
-
-Destek:
+Required operations
 
 ```text
 INSERT RECORD
@@ -1183,9 +1193,9 @@ SCAN RECORDS
 RESOLVE RECORD_ID
 ```
 
-Stable record identity oluştur.
+Give records stable identities.
 
-Örnek:
+Example
 
 ```text
 RecordID
@@ -1198,22 +1208,20 @@ PhysicalLocation
     Generation
 ```
 
-Record büyüdüğünde başka page'e taşınabilir.
+A growing record may move to a different page.
 
-Index'lerin ve referansların bozulmaması için mantıksal kayıt kimliği korunmalıdır.
+Preserve its logical identity so indexes and references remain valid.
 
-Row schema ve physical layout version ayrı yönetilmelidir.
+Manage the row schema and the physical layout version separately.
 
 ---
 
+# 48. Buffer Pool and Cache
+DDM DB must be able to operate without loading all data into RAM.
 
-# 48. Buffer Pool ve Cache
+The Buffer Pool must manage disk pages in memory.
 
-DDM DB bütün verileri RAM'e yüklemek zorunda olmamalıdır.
-
-Buffer Pool disk page'lerini bellekte yönetmelidir.
-
-Özellikler:
+Features
 
 ```text
 Page frames
@@ -1226,9 +1234,9 @@ Memory budget
 Read-ahead
 ```
 
-LRU, CLOCK veya uygun alternatif replacement algoritmalarını değerlendir.
+Evaluate LRU, CLOCK, or other suitable replacement algorithms.
 
-Cache kategorileri:
+Cache categories
 
 ```text
 Page cache
@@ -1240,18 +1248,16 @@ Query plan cache
 Column block cache
 ```
 
-Cache invalidation açık bir modele dayanmalıdır.
+Define explicit rules for cache invalidation.
 
-Dirty page flush işlemi WAL ordering kurallarını ihlal etmemelidir.
+Flushing dirty pages must respect WAL ordering rules.
 
 ---
 
-
 # 49. Transaction System
+DDM DB must provide working transaction mechanisms.
 
-DDM DB gerçek transaction altyapısına sahip olmalıdır.
-
-Transaction lifecycle:
+Transaction lifecycle
 
 ```text
 BEGIN
@@ -1262,7 +1268,7 @@ ABORT
 RECOVERY
 ```
 
-ACID özellikleri:
+ACID properties
 
 ```text
 Atomicity
@@ -1271,41 +1277,37 @@ Isolation
 Durability
 ```
 
-Her özelliğin hangi mekanizmayla sağlandığını ayrıntılı belgeleyin.
+Document in detail which mechanism provides each property.
 
-Özellikle:
+Test the following scenarios in particular.
 
-- Birden fazla record mutation.
-- Record ve index güncellemesi.
+- Multiple record mutations.
+- Updating a record and its index.
 - Catalog mutation.
 - Constraint enforcement.
-- Crash sırasında incomplete transaction.
+- A transaction left incomplete by a crash.
 - Rollback.
 - Savepoints.
 - Commit failure.
 - Disk full.
 - Interrupted write.
 
-senaryolarını test et.
+If cross-engine transactions are required, design a common transaction coordinator.
 
-Cross-engine transaction gerekiyorsa ortak transaction coordinator tasarla.
-
-Her storage engine'in commit ve rollback kontratı açık olmalıdır.
+Each storage engine must have an explicit contract for commit and rollback.
 
 ---
 
+# 50. WAL and Recovery
+DDM DB may use write-ahead logging (WAL) based on JournalDDM.
 
-# 50. WAL ve Recovery
+Write-ahead rule
 
-DDM DB JournalDDM tabanlı Write-Ahead Logging kullanabilir.
+Before writing a change to a persistent data page, make the WAL record required for that change durable.
 
-Temel kural:
+Acknowledge a commit only after the commit record is durable as required by the selected durability policy.
 
-Kalıcı data page'e bir değişiklik yazılmadan önce o değişikliğin gerekli WAL kaydı durable hale getirilmelidir.
-
-Commit cevabı, seçilen durability politikası gereğince commit record durable olmadan verilmemelidir.
-
-Recovery:
+Recovery
 
 ```text
 Open database
@@ -1323,13 +1325,13 @@ Undo or discard incomplete work
 Restore consistency
 ```
 
-Seçilen recovery algoritmasına göre undo/redo veya copy-on-write tabanlı recovery kullanılabilir.
+Depending on the chosen algorithm, recovery may use undo/redo or copy-on-write.
 
-Steal/no-steal ve force/no-force buffer policy kararlarını belgeleyin.
+Document the decisions on steal/no-steal and force/no-force buffer policies.
 
-Gerekirse ARIES benzeri recovery yaklaşımlarını değerlendir.
+Consider ARIES-style recovery if appropriate.
 
-Checkpoint:
+A checkpoint may include the following information.
 
 ```text
 Checkpoint LSN
@@ -1338,20 +1340,16 @@ Dirty pages
 Durable state information
 ```
 
-içerebilir.
+Rotate or truncate the WAL only after verifying that recovery, snapshots, and replication no longer require the old records.
 
-WAL rotation ve truncation ancak eski kayıtların recovery, snapshot veya replication için gerekli olmadığı doğrulandıktan sonra yapılmalıdır.
-
-Crash recovery testlerinde işlem her olası yazma sınırında kesilebilmelidir.
+Crash recovery tests must be able to interrupt the process at every possible write boundary.
 
 ---
 
+# 51. MVCC and Concurrency
+DDM DB must support multiple readers and writers.
 
-# 51. MVCC ve Concurrency
-
-DDM DB birden fazla okuyucu ve yazıcıyı yönetebilmelidir.
-
-MVCC uygulanacaksa her record version aşağıdaki metadata'nın uygun alt kümesini taşıyabilir:
+If MVCC is implemented, each record version may carry an appropriate subset of the following metadata.
 
 ```text
 BEGIN_VERSION
@@ -1361,9 +1359,9 @@ DELETING_TRANSACTION
 PREVIOUS_VERSION_REF
 ```
 
-Snapshot visibility kuralları kesin olarak tanımlanmalıdır.
+Define snapshot visibility rules precisely.
 
-Isolation seviyelerini ayrı ayrı değerlendir:
+Evaluate each isolation level separately.
 
 ```text
 READ COMMITTED
@@ -1371,11 +1369,11 @@ SNAPSHOT ISOLATION
 SERIALIZABLE
 ```
 
-Snapshot isolation ile serializable isolation aynı şey değildir.
+Distinguish snapshot isolation from serializable isolation.
 
-Write skew, phantom reads, lost update ve dirty read gibi concurrency anomalilerini test et.
+Test concurrency anomalies such as write skew, phantom reads, lost updates, and dirty reads.
 
-Concurrency altyapısı:
+Concurrency mechanisms may include the following.
 
 ```text
 Transaction locks
@@ -1387,20 +1385,16 @@ Lock timeout
 Version visibility
 ```
 
-içerebilir.
+MVCC must allow old versions to be reclaimed.
 
-MVCC eski version'ların sonsuza kadar tutulmasını gerektirmemelidir.
-
-Vacuum veya garbage collection aktif snapshot'ların ihtiyaç duyduğu version'ları korumalıdır.
+Vacuum or garbage collection must preserve versions that active snapshots still need.
 
 ---
 
-
 # 52. DDM DB Index Engine
+Build the database index system on IndexDDM.
 
-Database index sistemi IndexDDM üzerine kurulmalıdır.
-
-Desteklenen logical index türleri:
+Supported logical index types
 
 ```text
 PRIMARY
@@ -1414,40 +1408,38 @@ HASH
 BITMAP
 ```
 
-Örnek nested path index:
+Example path for a nested index
 
 ```text
 profile.address.city
 ```
 
-DDM'nin nested veri modeli database içerisinde korunmalıdır.
+Preserve DDM's nested data model in the database.
 
-Index key'leri arbitrary-precision INT ve UINT desteklemelidir.
+Index keys must support arbitrary-precision INT and UINT.
 
-Physical width farklılıkları logical equality'yi değiştirmemelidir.
+Physical width differences must preserve logical equality.
 
-Bir kayıt güncellendiğinde:
+When updating a record, follow these steps.
 
-1. Eski index key belirlenir.
-2. Yeni index key hesaplanır.
-3. Constraint'ler kontrol edilir.
-4. İlgili index entry'leri güncellenir.
-5. Record mutation ve index mutation aynı transaction içinde yönetilir.
+1. Identify the old index key.
+2. Compute the new index key.
+3. Check the constraints.
+4. Update the affected index entries.
+5. Manage the record mutation and index mutation in the same transaction.
 
-Index stale durumda bırakılmamalıdır.
+Keep the index current.
 
-Index rebuilding, online veya offline index creation ve recovery kuralları tanımlanmalıdır.
+Define rules for index rebuilding, online or offline index creation, and recovery.
 
 ---
 
-
 # 53. DDM Query Language
+Develop a SQL-like language or a suitable independent DDM Query Language for DDM DB.
 
-DDM DB için SQL benzeri veya uygun bağımsız DDM Query Language geliştir.
+The query language must work directly with DDM's logical type system.
 
-Query Language, DDM'nin mantıksal type sistemiyle doğrudan uyumlu olmalıdır.
-
-Örnek:
+Example
 
 ```sql
 CREATE TABLE users (
@@ -1461,13 +1453,13 @@ CREATE TABLE users (
 USING ROW_PAGE;
 ```
 
-Bu sözdizimi başlangıç önerisidir.
+This syntax is an initial proposal.
 
-`WIDTH` bir Type ID seçimi değildir.
+`WIDTH` does not select a Type ID.
 
-`UINT WIDTH 3` ve `UINT WIDTH 8` aynı mantıksal UINT tipidir.
+`UINT WIDTH 3` and `UINT WIDTH 8` have the same logical type, UINT.
 
-Columnar örneği:
+Columnar example
 
 ```sql
 CREATE TABLE analytics (
@@ -1479,7 +1471,7 @@ CREATE TABLE analytics (
 USING COLUMNAR;
 ```
 
-Desteklenecek temel işlemler:
+Basic operations to support
 
 ```text
 CREATE TABLE
@@ -1496,7 +1488,7 @@ COMMIT
 ROLLBACK
 ```
 
-Query language aşağıdaki özellikleri değerlendirmelidir:
+Consider the following query language features.
 
 - Nested path access.
 - LIST operations.
@@ -1518,7 +1510,7 @@ Query language aşağıdaki özellikleri değerlendirmelidir:
 - Schema introspection.
 - Explain plans.
 
-Örnek nested query:
+Example nested query
 
 ```sql
 SELECT
@@ -1531,14 +1523,12 @@ WHERE
     AND balance > 1000;
 ```
 
-NULL ve MISSING sorgu semantiği birbirinden ayrılmalıdır.
+Define distinct query semantics for NULL and MISSING.
 
 ---
 
-
-# 54. Query Parser, Binder ve Planner
-
-Query işlemleri aşağıdaki aşamalardan geçmelidir:
+# 54. Query Parser, Binder, and Planner
+Queries must pass through the following stages.
 
 ```text
 Lexer
@@ -1552,7 +1542,7 @@ Physical Plan
 Executor
 ```
 
-Binder:
+The binder must perform these tasks.
 
 - Table resolution.
 - Column resolution.
@@ -1561,9 +1551,7 @@ Binder:
 - Type checking.
 - Schema validation.
 
-gerçekleştirmelidir.
-
-Logical plan:
+The logical plan can represent operators such as the following.
 
 ```text
 Scan
@@ -1575,9 +1563,7 @@ Sort
 Limit
 ```
 
-gibi operator'ları temsil edebilir.
-
-Physical plan:
+The physical plan can select storage-aware operators such as the following.
 
 ```text
 SequentialScan
@@ -1590,9 +1576,7 @@ HashAggregate
 SortAggregate
 ```
 
-gibi storage-aware operator'lar seçebilir.
-
-Optimizer:
+The optimizer may apply the following techniques.
 
 ```text
 Predicate pushdown
@@ -1604,18 +1588,14 @@ Partition pruning
 Cost estimation
 ```
 
-uygulayabilir.
-
-Plan kararları gerçek statistics ve ölçümler üzerinden verilmelidir.
+Base planning decisions on actual statistics and measurements.
 
 ---
 
-
 # 55. Query Executor
+The executor must be able to process data without materializing everything at once.
 
-Executor bütün verileri tek seferde materialize etmek zorunda olmamalıdır.
-
-Aşağıdaki execution modellerini değerlendir:
+Evaluate these execution models.
 
 ```text
 Iterator-based execution
@@ -1624,18 +1604,16 @@ Vectorized execution
 Streaming execution
 ```
 
-Row engine için record batch, columnar engine için column vector kullanımı mümkün olmalıdır.
+The row engine must be able to use record batches and the columnar engine must be able to use column vectors.
 
-Arbitrary-width integer işlemleri:
+Arbitrary-width integer operations must use the following.
 
-- Küçük değerlerde native fast path.
-- Büyük değerlerde arbitrary-precision fallback.
+- A native fast path for small values.
+- An arbitrary-precision fallback for large values.
 - Checked aggregation.
 - Safe comparison.
 
-kullanmalıdır.
-
-Örneğin SUM sonucunun kaynak sütun genişliğine sığması zorunlu değildir.
+For example, a SUM can exceed the width of its source column.
 
 ```text
 Column element:
@@ -1645,16 +1623,14 @@ SUM result:
     UINT WIDTH = 5
 ```
 
-Sonuç yine UINT'tir.
+The result is still UINT.
 
-Aggregate işlemleri overflow nedeniyle sessizce yanlış sonuç üretmemelidir.
+Aggregate operations must never silently produce incorrect results on overflow.
 
 ---
 
-
-# 56. Database constraints ve schema evolution
-
-Desteklenecek constraint'ler:
+# 56. Database constraints and schema evolution
+Constraints to support
 
 ```text
 PRIMARY KEY
@@ -1665,11 +1641,11 @@ FOREIGN KEY
 DEFAULT
 ```
 
-Arbitrary-precision integer constraint'leri fiziksel storage width ile karıştırılmamalıdır.
+Keep constraints on arbitrary-precision integers distinct from their physical storage width.
 
-Bir UINT field'ın fiziksel genişliğinin 3 byte olması, mantıksal olarak maksimum değerinin 16.777.215 olmak zorunda olduğu anlamına gelmez; growth policy bunu belirler.
+A UINT field stored in three bytes need not have a logical maximum of 16,777,215. Its growth policy determines the limit.
 
-Schema migration:
+Schema migration must distinguish the following operations.
 
 ```text
 ADD FIELD
@@ -1682,22 +1658,18 @@ CHANGE ENCODING
 CHANGE STORAGE PROFILE
 ```
 
-işlemlerini ayırt etmelidir.
+Some migrations may affect only metadata.
 
-Bazı migration'lar metadata-only olabilir.
+Others may require rewriting records or rebuilding indexes.
 
-Bazıları record rewrite veya index rebuild gerektirebilir.
-
-Online migration uygulanacaksa eski ve yeni layout'ların concurrent erişim ve transaction kuralları tanımlanmalıdır.
+If online migration is implemented, define the rules for concurrent access and transactions across the old and new layouts.
 
 ---
 
+# 57. Database file organization
+DDM DB may support single-file or multi-file operation.
 
-# 57. Database dosya organizasyonu
-
-DDM DB tek dosyalı veya çok dosyalı çalışma modlarına sahip olabilir.
-
-## Tek dosyalı mode
+## Single-file mode
 
 ```text
 database.ddmdb
@@ -1710,9 +1682,9 @@ database.ddmdb
     Manifest
 ```
 
-Journal gerekiyorsa ayrı durable dosyada veya özel crash-safe segment içerisinde bulunabilir.
+If a journal is required, it may reside in a separate durable file or in a dedicated crash-safe segment.
 
-## Çok dosyalı mode
+## Multi-file mode
 
 ```text
 database/
@@ -1724,20 +1696,18 @@ database/
     overflow segments
 ```
 
-Bütün bileşenler uygun DDM profilleri kullanabilir.
+All components may use suitable DDM profiles.
 
-Dosya uzantıları ve fiziksel directory düzeni specification sırasında belirlenmelidir.
+Define file extensions and the physical directory layout in the specification.
 
-Önerilen `.ddm` ve `.ddmdb` uzantıları kesinleşmiş zorunlu standartlar değildir.
+The proposed `.ddm` and `.ddmdb` extensions are provisional.
 
-File extension tek başına format tanıma için kullanılmamalıdır. Magic ve header doğrulanmalıdır.
+Format identification must validate the magic bytes and header. The file extension alone is insufficient.
 
 ---
 
-
 # 58. Database maintenance
-
-Aşağıdaki bakım işlemlerini tasarla:
+Design the following maintenance operations.
 
 ```text
 CHECKPOINT
@@ -1751,34 +1721,32 @@ RESTORE
 RECOVER
 ```
 
-Vacuum:
+Vacuum must perform or support these tasks.
 
-- Eski record version'larını temizlemeli.
-- Aktif snapshot'ları korumalı.
-- Free space'i geri kazanabilmeli.
+- Remove obsolete record versions.
+- Preserve active snapshots.
+- Reclaim free space.
 
-Compaction:
+Compaction must meet these requirements.
 
-- Fragmentation azaltmalı.
-- SortedRun segmentlerini birleştirebilmeli.
-- Column delta'larını birleştirebilmeli.
-- Crash-safe olmalı.
+- Reduce fragmentation.
+- Support merging SortedRun segments.
+- Support merging column deltas.
+- Remain crash-safe.
 
-Backup:
+Backup must provide the following capabilities.
 
-- Consistent snapshot üretmeli.
-- Incremental backup destekleyebilmeli.
-- ImmutableDDM ve DeltaDDM'den yararlanabilmeli.
-- Integrity verification yapabilmeli.
+- Produce a consistent snapshot.
+- Support incremental backups.
+- Be able to use ImmutableDDM and DeltaDDM.
+- Verify integrity.
 
-Restore:
+Restore must perform the following tasks.
 
-- Database version kontrolü.
-- Manifest verification.
-- Missing segment detection.
-- Journal replay, gerekiyorsa.
-- Catalog ve index consistency kontrolü.
-
-gerçekleştirmelidir.
+- Check the database version.
+- Verify the manifest.
+- Detect missing segments.
+- Replay the journal if necessary.
+- Check catalog and index consistency.
 
 ---
