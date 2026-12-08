@@ -198,11 +198,63 @@ Strip only redundant sign/magnitude extension for logical comparison; native fas
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 2.1.2.1. Normalize unsigned magnitudes
+
+Remove redundant high zero bytes only in comparison; preserve original payload, compare effective byte count then most-significant octets.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 2.1.2.2. Normalize signed comparison
+
+Identify two's-complement sign and minimal sign extension; compare negative values by sign-extended magnitude/order without host narrowing.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 2.1.2.3. Use checked native fast path
+
+Decode only when all bytes fit, fall back without changing result; test sign transitions and 1/3/8/9/32-byte values.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 2.1.2.4. Cross-check arbitrary-width property oracle
+
+Independent big integer comparisons, transitivity and equality of padded values; verify equal keys hash identically.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 2.1.3. Implement exact decimal operations
 
 Coefficient/exponent compare without unbounded expansion; preserve source scale/raw bits; explicit arithmetic rounding.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 2.1.3.1. Compare decimal signs and adjusted exponents
+
+Use checked arbitrary integer exponent and coefficient digit count; avoid allocating 10^hugeExponent.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 2.1.3.2. Compare finite aligned significant digits
+
+Bound required work, compare prefixes and trailing zeros exactly; resource error rather than approximate equality.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 2.1.3.3. Separate exact addition and division policy
+
+Addition may need alignment budget; nonterminating division requires explicit precision/rounding or rejection.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 2.1.3.4. Test decimal scale and large exponent
+
+1.00 vs 1, negative values, zero coefficient, exponent beyond host width and budget exhaustion.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 2.1.4. Define FLOAT query and index ordering
 
@@ -244,6 +296,32 @@ AND/OR/NOT, IS NULL, IS MISSING, IS PRESENT and type predicates; UNKNOWN filteri
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 2.2.2.1. Freeze predicate state table
+
+Enumerate TRUE/FALSE/UNKNOWN for AND OR NOT including short circuit; raw missing and null explicit predicates.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 2.2.2.2. Freeze equality and null-safe comparison
+
+Ordinary comparisons with absent states UNKNOWN; explicit identity operators reviewed, not silently same as equals.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 2.2.2.3. Define CHECK and WHERE distinction
+
+WHERE only TRUE; CHECK treatment of UNKNOWN explicitly selected; primary/unique constraints independent.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 2.2.2.4. Verify scalar and vector masks
+
+Exhaustive truth-state combinations, empty string/zero/false controls and nested path failure.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 2.2.3. Specify sorting and grouping
 
 Explicit NULL/MISSING ordering and group identity, stable tie behavior only with total ORDER BY; no silent coercion.
@@ -283,6 +361,32 @@ No on-disk activation or new DDM type codes until reviewed grammar and independe
 Mixed formats, all zero bytes, hidden RGB, accepted float/padding bits; no automatic conversion during inserts/compaction.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 2.3.2.1. Preserve original format identity per stored sample
+
+Resolve registry descriptor and fixed extent; do not confuse equal-width RGBA and CMYK.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 2.3.2.2. Preserve accepted raw bits
+
+Test all-zero samples, hidden transparent RGB, signed zero/NaN and accepted padding through row/column rewrite.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 2.3.2.3. Use shared packed batch descriptors
+
+Reuse core engine and exact byte spans without per-cell allocation; no RAM metadata on disk.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 2.3.2.4. Reject unsupported proposed format before mutation
+
+Gate on spec feature/version and known descriptor; transaction remains unchanged.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 2.3.3. Define COLOR query and key policy
 
@@ -380,6 +484,32 @@ Catalog/data/index/free-space roots represent same committed generation; reject 
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 3.2.1.1. Define atomic root-set membership
+
+Catalog, data, index and allocation roots share one transaction generation/commit sequence.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 3.2.1.2. Cross-check root references
+
+Verify database/segment/generation identity, required extents and catalog schema consistency before selection.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 3.2.1.3. Define all-or-nothing publication token
+
+Candidate durable commit record or manifest token names complete root set; never per-table partial publish.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 3.2.1.4. Test mixed-generation negative controls
+
+Construct individually valid roots from different commits; reject composite invalid state.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 3.2.2. Define redundant root validation
 
 Check version, extent, checksum, generation, referenced reachable pages and commit/recovery status; never choose corrupt newest solely by number.
@@ -391,6 +521,32 @@ Check version, extent, checksum, generation, referenced reachable pages and comm
 Persist dependencies before root visibility; sync file and parent directory where needed; specify crash outcomes at every boundary.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 3.2.3.1. Persist new dependencies before manifest candidate
+
+Sync staged files and necessary directory entries; verify exact referenced identity.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 3.2.3.2. Publish validated root atomically
+
+Select reviewed redundant slot or append-only record; checksum and sequence checked; do not assume sector atomicity.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 3.2.3.3. Retain previous recoverable root
+
+Old root and recovery WAL retained until new publication durable and pins allow retirement.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 3.2.3.4. Exercise crash at every publish boundary
+
+Before/after writes, sync, rename and directory sync; independent expected prior/new state.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 3.2.4. Define generation and sequence exhaustion
 
@@ -464,6 +620,32 @@ Width, byte order, unit, checksum coverage, reserved bits and exact page extent;
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 4.1.1.1. Define page field worksheet
+
+Candidate identity/kind/generation/LSN/used bounds/checksum; exact sizes and offset origin require spec approval.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.1.1.2. Calculate page capacity and legal sizes
+
+Checked header+directory+record+padding <= page size; 4/8/16/32 KiB candidates, no frozen constants.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.1.1.3. Define padding and checksum coverage
+
+Include or explicitly exclude checksum field with deterministic rule; validate all covered bytes.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.1.1.4. Review independent complete and malformed page vectors
+
+Hand-derived byte table, unsupported kind/version, invalid extent and torn checksum.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 4.1.2. Define page kinds and admission
 
 Data/index/overflow/catalog/free/LOB/manifest; validate kind before interpreting body.
@@ -487,6 +669,32 @@ Detect corruption, not authentication; repair only from verified WAL/image under
 Read full declared extent, check headers/kind/bounds before interpreting slots or pointers.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 4.1.5.1. Validate fixed prefix before variable data
+
+Read only needed bounded bytes, reject unsupported version/kind/extent before interpreting directory.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.1.5.2. Validate page identity and checksum
+
+Match expected segment/page/generation, distinguish checksum mismatch and stale reference.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.1.5.3. Validate slot/child extents and overlap
+
+Checked arithmetic, no region intersects directory or outside page, validate sorted extent set.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.1.5.4. Test fuzzed page admission
+
+Invalid counts, offset wrap, duplicate ownership and truncation; no unsafe allocation or dereference.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 4.1.6. Implement page encoder and write staging
 
@@ -515,6 +723,32 @@ Free/reserved/allocated/retired/reclaimable, ownership and generation; only comm
 Bitmap/extent-tree candidate, checked range and duplicate ownership; persist atomically with data/root.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 4.2.2.1. Reserve allocations transaction-locally
+
+Reserve free page/extent under ownership guard; do not publish free-map mutation before commit.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.2.2.2. Persist allocation redo with row/index root
+
+All allocation and release changes part of same transaction; no durable dangling reference.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.2.2.3. Rollback reservation and leaked staging
+
+Abort frees only private reservations; verify no other transaction owns them.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.2.2.4. Verify allocation map against independent reachability
+
+Every live page allocated, free disjoint, retired pins retained; detect double ownership.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 4.2.3. Implement free-space search and coalescing
 
@@ -556,6 +790,32 @@ Exact offsets/lengths, slot count, free boundaries, alignment/padding and overla
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 4.3.1.1. Define slot directory forward growth
+
+Slot index and generation stable; checked directory size and boundary, empty/reused state.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.3.1.2. Define backward payload region
+
+Exact record offset/length, compaction gaps and padding; no slot overlaps directory.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.3.1.3. Define tombstone versus retired slot
+
+Logical deletion and physical reclaim separate, old snapshot remains readable.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.3.1.4. Hand-decode slotted page fixtures
+
+Multiple records, hole, reused generation, invalid overlap and full page.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 4.3.2. Implement slot lookup and validation
 
 O(1) indexed slot with checked generation, deleted/missing status, record span bounds.
@@ -568,11 +828,63 @@ Reserve space and slot atomically, reuse increments generation, no stale alias.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 4.3.3.1. Calculate required contiguous space
+
+Include new slot bytes when necessary, check free interval before insertion.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.3.3.2. Choose reusable eligible slot
+
+Only horizon-safe tombstone, increment generation with checked overflow, never reuse live slot.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.3.3.3. Stage payload and slot descriptor together
+
+Private transaction mutation, exact encoded record, update free counters atomically.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.3.3.4. Test insertion failure and exact-end
+
+Full page, disk/budget failure, old slot remains unchanged, successful exact-fit record.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 4.3.4. Implement in-page update and relocation decision
 
 Same-size overwrite only under approved MVCC/WAL policy; grow if space or relocate.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 4.3.4.1. Check width-growth policy before update
+
+Reject STRICT overflow; select approved relocation/overflow when new exact extent cannot fit.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.3.4.2. Preserve snapshot-visible prior version
+
+Never overwrite bytes an active snapshot needs; stage new version and retain old location.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.3.4.3. Update stable directory atomically
+
+New physical location + version and index delta staged under same transaction.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 4.3.4.4. Verify relocation with unchanged RecordID
+
+Old snapshot sees prior row, new snapshot sees new value; stale physical handle fails after reuse.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 4.3.5. Implement in-page compaction
 
@@ -658,6 +970,32 @@ One loader per key, waiters receive same verified frame/error, no IO under globa
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 5.1.2.1. Install loading placeholder under shard guard
+
+One loader per page key; other requesters wait without duplicate IO or holding global lock.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 5.1.2.2. Perform checked IO outside metadata lock
+
+Read full extent, verify page identity/checksum, release reservation on failure.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 5.1.2.3. Publish verified frame or terminal error
+
+Wake all waiters, prevent invalid data exposure and generation mismatch.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 5.1.2.4. Exercise concurrent load and cancellation
+
+Loader error, waiter cancellation, retry and eviction; pin balance and one physical read.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 5.1.3. Implement RAII pin/unpin and read/write guards
 
 Checked lifetime, pin balance, latch release on exceptions/cancel and retained views.
@@ -670,11 +1008,63 @@ Dirty only through mutation protocol, pageLSN <= durableLSN before authoritative
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 5.1.4.1. Track pageLSN and dirty version
+
+Dirty state identifies committed redo dependencies; uncommitted private page cannot enter authoritative flush queue.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 5.1.4.2. Check durableLSN before flush
+
+Snapshot durable log prefix under synchronization, defer unsafe frame and propagate log error.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 5.1.4.3. Protect concurrent frame mutation
+
+Flush immutable copy/version, clear dirty only if same version after successful write.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 5.1.4.4. Test write ordering via independent trace
+
+WAL write/sync before home write, failed sync prevents flush, dirty frame not falsely clean.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 5.1.5. Implement eviction and memory-pressure behavior
 
 Never evict pinned or unsafe dirty frames; explicit budget wait/failure, no unbounded growth.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 5.1.5.1. Reserve frame memory before admission
+
+Count frame and metadata, respect global budget and in-flight IO.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 5.1.5.2. Select only eligible eviction candidates
+
+Unpinned, no active latch/IO, clean or safely flushed committed page; never evict pinned view.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 5.1.5.3. Handle all-pinned pool
+
+Bounded wait, cancellation or resource limit; no hidden extra frame allocation.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 5.1.5.4. Verify eviction under dirty and IO errors
+
+Failed write retains dirty page/error; no lost committed data or leaked pin.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 5.1.6. Implement shutdown and drain
 
@@ -812,6 +1202,32 @@ Bind correct row layout, resolve default only in resolved access, no reinterpret
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 6.2.4.1. Resolve row schema/layout pair exactly
+
+Reject missing/mismatched physical revision, do not bind current layout to old bytes.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 6.2.4.2. Bind stable field IDs
+
+Rename does not change identity; dropped field retained for old schema where required.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 6.2.4.3. Apply resolved defaults separately
+
+Missing remains absent in raw access, explicit NULL unchanged; use bound schema default.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 6.2.4.4. Test old/new layout mixed records
+
+Same logical field across widths, optional/default, retained reader and invalid descriptor.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 6.2.5. Implement catalog cache and invalidation
 
 Version-aware cache, pinned old descriptors, no stale plan after DDL.
@@ -856,6 +1272,32 @@ Snapshot-visible location/version, stale generation detection, no arbitrary poin
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 7.1.3.1. Resolve directory by stable ID and snapshot
+
+Validate table scope, version chain and location generation; no direct primary-key alias.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 7.1.3.2. Validate selected record identity
+
+Compare embedded record/version identity with directory target; reject stale/corrupt mapping.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 7.1.3.3. Retain backing while returning view
+
+Pin page or immutable owned span, release when handle closes; no dangling references.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 7.1.3.4. Verify relocation and slot reuse
+
+Resolve old ID after move, obsolete physical location fails, snapshot still reads original bytes.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 7.1.4. Implement insert and lookup
 
 Encode with approved core layout, validate field/type/constraints before publish, return stable identity.
@@ -867,6 +1309,32 @@ Encode with approved core layout, validate field/type/constraints before publish
 Preserve RecordID across width growth and page movement; indexes refer to identity or reviewed indirection.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 7.1.5.1. Construct exact replacement record
+
+Use current bound target layout, checked growth and original unaffected fields.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 7.1.5.2. Stage new location and old version retirement
+
+Private record allocation, preserve prior snapshot bytes; do not free early.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 7.1.5.3. Stage all index and directory deltas
+
+Stable RecordID, old/new keys and same commit sequence, update allocation roots.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 7.1.5.4. Verify abort and crash boundaries
+
+Abort leaves original; durable commit reopens new row and both indexes agree.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 7.1.6. Implement delete and tombstone lifecycle
 
@@ -964,6 +1432,32 @@ Validate schema, constraints, conflicts and supported engines before durable rec
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 8.1.4.1. Validate transaction participant set before writes
+
+Check supported engine capabilities, schema and permissions before staging.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 8.1.4.2. Validate constraints and conflict intents
+
+Same snapshot plus own writes, serialize uniqueness and reject stale writes.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 8.1.4.3. Freeze complete staged write set
+
+Immutable redo plan includes row/index/catalog/allocation, no changes after commit framing.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 8.1.4.4. Publish visibility only after chosen durable boundary
+
+Atomic commit sequence/root publication; failure before durable decision aborts, ambiguous outcome unknown.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 8.1.5. Implement abort and rollback
 
 Discard private writes, release resources and restore prior state, no committed change undone.
@@ -981,6 +1475,32 @@ Ordered undo of private writes/constraint intents, nested release/rollback seman
 On ambiguous sync/response failure report UNKNOWN, use durable transaction token/status query; no blind retry or false abort.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 8.1.7.1. Allocate durable transaction token
+
+Stable database-scoped identity and idempotency contract; tokens not reused.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 8.1.7.2. Distinguish definite abort from unknown
+
+No success if sync ambiguous; durable commit cannot be reported as rolled back.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 8.1.7.3. Resolve after restart
+
+Consult verified commit log/status retention, return committed/aborted/unknown only with evidence.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 8.1.7.4. Test lost reply and repeated request
+
+External ACK oracle, same token resolution without duplicate mutation; token expiry explicit.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 8.1.8. Test transaction atomicity and lifecycle
 
@@ -1094,6 +1614,32 @@ JournalDDM pending grammar, magic/version/db/segment identity, LSN, txn ID, kind
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 9.1.2.1. Specify segment identity and version fields
+
+DB ID, segment sequence, prior link, start LSN, required feature and header checksum.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.1.2.2. Specify record length and checksum worksheet
+
+Exact field order and coverage, bounded body, record kind, transaction ID and LSN; no numeric allocation before spec.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.1.2.3. Specify segment end and partial tail policy
+
+Seal/rotation, no gaps, only provably final incomplete record eligible discard.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.1.2.4. Review independent journal byte fixtures
+
+Positive records, malformed size/checksum, unsupported kind and wrong DB/segment.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 9.1.3. Specify LSN and durable prefix
 
 Monotonic positions, record/segment boundaries, checksum coverage, no wrap; durableLSN only after successful sync.
@@ -1106,11 +1652,63 @@ Begin, page/record/index/catalog/allocation redo, commit, abort/checkpoint; comm
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 9.1.4.1. Define begin and mutation redo records
+
+Stable txn/page identity, generation and expected LSN; payload image or approved operation.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.1.4.2. Define commit completeness evidence
+
+Record count/range/digest or reviewed equivalent binds all required redo; no incomplete transaction marked committed.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.1.4.3. Define abort/checkpoint admission
+
+Abort cannot reverse durable commit; checkpoint root and required LSN validated.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.1.4.4. Test duplicated, missing and reordered records
+
+Reject incomplete commit, invalid sequence, conflicting terminal record and malformed payload.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 9.1.5. Implement WAL append and bounded buffering
 
 Exact writes, partial record detection, group flush and bounded queues; never expose unvalidated bytes.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 9.1.5.1. Reserve bounded append buffer
+
+Checked encoded record size, segment capacity, memory and disk quotas.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.1.5.2. Handle short writes and errors
+
+Loop on permitted partial IO, track actual bytes; never advance durableLSN by write alone.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.1.5.3. Seal/rotate safely
+
+Persist new segment identity and link; no record spanning boundary unless approved grammar.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.1.5.4. Test buffer and segment boundary
+
+Exact fit, partial tail, disk full and sync failure; no false acknowledgment.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 9.1.6. Implement write-ahead gate
 
@@ -1123,6 +1721,51 @@ For committed home page writes, required redo durable first; pageLSN/generation 
 Write all redo then commit, sync under policy, publish visibility; cancellation after durable commit resolves as committed/unknown, not rollback.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 9.1.7.1. Append all redo before terminal commit
+
+Validate complete immutable transaction write set; commit record covers identity and dependencies.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.1.7.2. Sync required log extent
+
+durableLSN advanced only on successful selected sync; group commit applies per-transaction bound.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+###### 9.1.7.2.1. Advance durable watermark only on confirmed sync
+
+Use actual synced byte boundary and complete records; no advance on ambiguous error.
+
+**Acceptance:** Record independent boundary or crash evidence before checking.
+
+###### 9.1.7.2.2. Resolve partial batch sync per commit
+
+If exact durable prefix unknown, report affected transactions unknown and recover; no inferred success.
+
+**Acceptance:** Record independent boundary or crash evidence before checking.
+
+###### 9.1.7.2.3. Verify group-commit acknowledgment trace
+
+Every ACK has preceding successful required sync covering commit record and atomic visibility.
+
+**Acceptance:** Record independent boundary or crash evidence before checking.
+
+
+##### 9.1.7.3. Publish committed visibility
+
+CSN/root state atomically visible after required durability; readers cannot see partial participant effects.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.1.7.4. Handle response loss and cancellation
+
+Durable commit stays committed; unknown client outcome resolved via transaction token, no blind retry.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 9.1.8. Test WAL ordering independently
 
@@ -1146,11 +1789,63 @@ Validate lengths/checksum/order/transaction structure before allocating; disting
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 9.2.2.1. Validate segment chain and start checkpoint
+
+Reject wrong database identity, missing required segment and LSN gap.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.2.2.2. Parse bounded records before allocation
+
+Exact lengths, checksum, kind and sequence; cap counts and total work.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.2.2.3. Distinguish incomplete final tail from corruption
+
+Do not skip malformed interior record or invent subsequent valid prefix.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.2.2.4. Retain independent scan evidence
+
+Record accepted prefix, rejected offset/category, tested fault model and source digest.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 9.2.3. Implement transaction analysis
 
 Reconstruct committed/incomplete/aborted state and commit sequence; no partial application of incomplete transaction.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 9.2.3.1. Build transaction status table
+
+Begin, mutations, terminal state and commit sequence; bounded metadata and verified record order.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.2.3.2. Validate commit completeness
+
+All required redo present, digest/count/range matches, no conflicting terminal.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.2.3.3. Classify incomplete and aborted transactions
+
+Never apply to authoritative state; private staging cleanup deferred.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.2.3.4. Test analysis oracle
+
+Multiple interleaved transactions, duplicate/missing commit and crash after durable commit before reply.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 9.2.4. Implement idempotent redo
 
@@ -1158,11 +1853,63 @@ Match page identity/generation and pageLSN; apply only necessary committed chang
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 9.2.4.1. Resolve target identity and generation
+
+Prevent replay into reused page; generation transitions themselves transactional.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.2.4.2. Check pageLSN and redo applicability
+
+Skip only when verified page state already includes record; checksum invalid requires approved repair.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.2.4.3. Apply committed redo in defined order
+
+Idempotent page/record/index/catalog/allocation changes, complete root-set visibility.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.2.4.4. Verify replay twice and crash during replay
+
+Exact committed state after each reopen, no duplicate index entry or leaked allocation.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 9.2.5. Define torn-page repair strategy
 
 Full-page image or reviewed double-write/COW recovery; detect bad page checksum and reject if no verified repair.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 9.2.5.1. Compare torn-page protection alternatives
+
+Full-page image, double-write, COW; explicit IO amplification and storage assumptions.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.2.5.2. Validate repair image provenance
+
+Match DB/page/generation/LSN, checksum/auth and committed transaction; no arbitrary stale image.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.2.5.3. Handle unrecoverable page corruption
+
+Fail closed with diagnostic; do not fabricate zero page or silently discard rows.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.2.5.4. Test partial sector/page writes
+
+Simulated torn header/body/checksum, valid repair and absent/corrupt repair image.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 9.2.6. Implement incomplete transaction discard
 
@@ -1204,6 +1951,32 @@ Required WAL durable, data/index/catalog/free metadata sync, checkpoint/root syn
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 9.3.3.1. Freeze checkpoint target and eligible dirty pages
+
+Snapshot durable LSN/root, exclude uncommitted staging; explicit quiescent/fuzzy policy.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.3.3.2. Flush required pages after WAL durable
+
+Data/index/catalog/free metadata verified and synced under policy.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.3.3.3. Persist checkpoint anchor and root
+
+Validate required log range, publish only after dependency sync, preserve previous anchor until durable.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.3.3.4. Test crash before log deletion
+
+New or old anchor recovers correctly; no required segment reclaimed prematurely.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 9.3.4. Implement WAL segment rotation
 
 Checked segment identity and sequence, durable creation, no gap or accidental overwrite.
@@ -1215,6 +1988,32 @@ Checked segment identity and sequence, durable creation, no gap or accidental ov
 Minimum required recovery LSN, backup/snapshot/replication pin; replication future optional, no removal of needed records.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 9.3.5.1. Compute recovery-required LSN
+
+Earliest redo/undo needed from verified checkpoint and active policy.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.3.5.2. Track backup and snapshot pins
+
+Retain root/segments and WAL where needed; replication pins future capability only.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.3.5.3. Select safe segment deletion boundary
+
+All required horizons satisfied, segment sealed and not active, deletion durable per policy.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 9.3.5.4. Verify pin race and failed deletion
+
+Concurrent backup begins before reclaim, old anchor retained; no unsafe log gap.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 9.3.6. Implement checkpoint interruption recovery
 
@@ -1288,11 +2087,82 @@ Pin commit sequence and catalog revision atomically, close releases horizon; no 
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 10.1.2.1. Capture visibility sequence and root set atomically
+
+Pin same committed catalog/data/index snapshot before traversal.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 10.1.2.2. Register pin before reclaim can observe horizon
+
+Synchronize registration with vacuum; no race between root read and pin.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 10.1.2.3. Retain schema/layout and backing lifetime
+
+Old descriptors and versions survive cursor/session as declared.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 10.1.2.4. Test snapshot creation/close races
+
+Writer publish and vacuum interleavings, cancellation releases pin exactly once.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 10.1.3. Implement visibility predicate
 
 Own writes, committed interval, uncommitted/aborted exclusion, deleted state and read-your-writes.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 10.1.3.1. Handle own staged insert/update/delete
+
+Read-your-writes, own delete absent; uncommitted versions invisible to others.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 10.1.3.2. Check committed interval
+
+Candidate beginCSN <= snapshotCSN < endCSN, tombstone handling and no wall-clock semantics.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+###### 10.1.3.2.1. Verify exact begin-CSN boundary
+
+At begin sequence visible unless deleted; preceding snapshot excludes.
+
+**Acceptance:** Record independent boundary or crash evidence before checking.
+
+###### 10.1.3.2.2. Verify exact end-CSN boundary
+
+At end sequence old version excluded; next version or absence determined atomically.
+
+**Acceptance:** Record independent boundary or crash evidence before checking.
+
+###### 10.1.3.2.3. Verify sequence exhaustion and sentinel
+
+Checked max sequence, explicit infinity representation, no wrap causing stale visibility.
+
+**Acceptance:** Record independent boundary or crash evidence before checking.
+
+
+##### 10.1.3.3. Exclude aborted/incomplete creators
+
+Status lookup or committed metadata verified; no visibility before atomic publication.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 10.1.3.4. Verify boundary truth table
+
+Snapshot before/at/after commit, own writes, abort and delete; exact expected visible version.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 10.1.4. Implement version chain traversal
 
@@ -1305,6 +2175,32 @@ Snapshot-visible row, bounded cycles and generation, no unbounded corrupt chain.
 Index entries or row recheck honor same snapshot and comparator; old keys retained until safe.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 10.1.5.1. Retain old index key versions
+
+Index target/key visibility tied to same commit intervals; old snapshot must not miss updated row.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 10.1.5.2. Recheck authoritative row visibility
+
+Verify stable RecordID/version and predicate, no stale candidate leaks.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 10.1.5.3. Deduplicate only logical duplicates of same scan entry
+
+Preserve legitimate duplicate key rows and multiplicity; avoid repeated versions.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 10.1.5.4. Test index versus scan across key changes
+
+Old/new readers, abort/delete/relocation, vacuum and range boundaries.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 10.1.6. Implement snapshot-safe schema binding
 
@@ -1346,6 +2242,32 @@ Row/key/table locks, compatibility matrix, ordered acquisition, timeout and canc
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 10.2.4.1. Specify lock compatibility matrix
+
+Row/key/table shared/exclusive and intent modes if selected; no unsupported escalation.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 10.2.4.2. Implement ordered acquisition and wait queue
+
+Deterministic lock hierarchy, fair policy, timeout/cancel and resource budget.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 10.2.4.3. Separate lock and latch lifetimes
+
+No blocking transaction wait while holding page/index latch; release on errors/abort.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 10.2.4.4. Verify conflict schedules
+
+Concurrent unique key, update/delete, DDL and lock timeout; no partial mutation.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 10.2.5. Implement deadlock detection and victim handling
 
 Wait-for graph or reviewed policy, deterministic rollback, no holding page latches across waits.
@@ -1369,6 +2291,32 @@ Version checks, schema conflicts, unique-key serialization, retryable vs termina
 Dirty read, lost update, nonrepeatable, phantom, write skew and deadlock; allowed outcomes per level.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 10.2.8.1. Test dirty and nonrepeatable reads
+
+Explicit schedules and allowed outcomes under declared RC/SI/serializable level.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 10.2.8.2. Test lost update and write-write conflicts
+
+Same row concurrent mutations, first-committer-wins candidate; expected retry/abort.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 10.2.8.3. Test phantoms and write skew
+
+Range predicate and disjoint writes; distinguish SI from serializable and record permitted outcomes.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 10.2.8.4. Test deadlock and cancellation
+
+Cycle detection/victim rollback, no orphan lock/pin, subsequent transaction succeeds.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 ### 10.3. Version reclamation and vacuum horizon
 
@@ -1424,6 +2372,32 @@ Typed identity, arbitrary INT/UINT width equality, decimal exactness, string col
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 11.1.1.1. Define type-tagged comparator domain
+
+Only approved types, explicit cross-type order or rejection; key schema and comparator version pinned.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 11.1.1.2. Implement arbitrary-width key compare
+
+Logical equal widths compare equal; lexicographic little-endian raw bytes not numeric order.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 11.1.1.3. Define composite key framing and total order
+
+Component boundaries, ascending/descending and null/missing policy; no ambiguous concatenation.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 11.1.1.4. Verify hash/equality/order consistency
+
+Independent property oracle and equal keys across encodings, no collisions treated as equality.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 11.1.2. Define NULL/MISSING and nullable unique policy
 
 Explicit sort order and duplicate exemptions, primary keys non-null; versioned.
@@ -1470,17 +2444,114 @@ Lower/upper bound, duplicate order, visibility recheck and stable continuation.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 11.2.2.1. Implement checked node descent
+
+Verify child identity/generation, level and bounds, bounded depth, separator comparison.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 11.2.2.2. Implement lower/upper bound leaf lookup
+
+Exact comparator and duplicate policy, stable RecordID tie break where approved.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 11.2.2.3. Implement range cursor continuation
+
+Snapshot-safe leaf links or restart search, no missed/duplicate entries after concurrent structural changes.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 11.2.2.4. Verify range endpoints and corruption
+
+Inclusive/exclusive, empty, duplicates and stale child/link; scan oracle.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 11.2.3. Implement insertion and split
 
 Byte occupancy not key count alone, separator promotion, root split, transactional allocation.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 11.2.3.1. Calculate leaf split by byte occupancy
+
+Include variable key sizes/slot overhead, reject oversized key or approved overflow.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 11.2.3.2. Construct two private valid nodes
+
+Sorted keys, correct sibling links and generation, no partial published node.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 11.2.3.3. Propagate separator and parent split
+
+Recursion bounded by tree height, root creation part of transaction.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+###### 11.2.3.3.1. Handle root split as single root-set change
+
+New root and all child links staged together; old root remains readable until pins release.
+
+**Acceptance:** Record independent boundary or crash evidence before checking.
+
+###### 11.2.3.3.2. Handle parent overflow recursively
+
+Bound by height, check separator sizes and allocations before publication; rollback on failure.
+
+**Acceptance:** Record independent boundary or crash evidence before checking.
+
+###### 11.2.3.3.3. Verify multi-level split crash sequence
+
+Force cascading split, independent tree and scan oracle after every relevant fault.
+
+**Acceptance:** Record independent boundary or crash evidence before checking.
+
+
+##### 11.2.3.4. Verify split publication and recovery
+
+Old/new snapshot roots valid, commit/abort/crash, independent sorted map equality.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 11.2.4. Implement deletion and merge/redistribution
 
 Minimum occupancy policy, root contraction, stable ordering and safe page retirement.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 11.2.4.1. Remove key/version with visibility policy
+
+Do not remove older snapshot-visible entry; tombstone or retire as approved.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 11.2.4.2. Redistribute or merge by occupancy
+
+Update separators/links and preserve duplicate ordering, generation checked.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 11.2.4.3. Contract root and retire unused nodes
+
+Atomic root change; defer free until pins and WAL allow reuse.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 11.2.4.4. Verify merge/rebalance model
+
+Boundary occupancy, root shrink, repeated inserts/deletes and crash at publication.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 11.2.5. Implement large/composite key handling
 
@@ -1586,6 +2657,32 @@ Snapshot scan + bounded change capture, catch-up and atomic cutover; conflict/ca
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 11.4.5.1. Pin consistent build snapshot
+
+Capture schema/comparator and starting commit sequence, bounded initial scan.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 11.4.5.2. Capture concurrent changes durably or reject
+
+Ordered delta stream, quota and failure policy; no silent dropped key updates.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 11.4.5.3. Catch up and validate against authoritative scan
+
+Compare every key/RecordID at cutover snapshot; uniqueness check.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 11.4.5.4. Publish catalog and new root atomically
+
+Old index retained for readers, failed build discarded safely; crash recovery at every phase.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 11.4.6. Implement index drop/reindex lifecycle
 
 Retire old root after pins, preserve prior index on failure, update catalog transactionally.
@@ -1635,6 +2732,32 @@ Bound deterministic typed expressions, UNKNOWN policy reviewed, no implicit exte
 Target key/identity, immediate/deferred policy, update/delete actions, cycle and transaction lock ordering.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 12.1.5.1. Define parent key and child reference semantics
+
+Typed equality, nullable/missing policy, immediate/deferred admission.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 12.1.5.2. Check insert/update target visibility
+
+Parent exists at correct transactional state including own writes, lock conflict safely.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 12.1.5.3. Define delete/update actions
+
+RESTRICT/NO ACTION/CASCADE/SET NULL candidates, cycle and work budget; unsupported reject.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 12.1.5.4. Verify deferred and cascade schedules
+
+Multi-row mutation, rollback, conflicting writer, cycle and no orphan after crash.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 12.1.6. Implement DEFAULT and generated value policy
 
@@ -1687,6 +2810,32 @@ Same logical identity, checked growth, rewrite and independent equivalence.
 Snapshot copy, write capture, catch-up, validation, atomic switch and rollback; no unsupported concurrent mutation.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 12.2.6.1. Classify metadata-only versus rewrite
+
+Review exact old/new field and index semantics before migration.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 12.2.6.2. Create private target root and copy snapshot
+
+Preserve stable IDs and exact typed data, bounded streaming and progress.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 12.2.6.3. Capture and apply concurrent deltas
+
+Ordered commit sequence, schema compatibility, catch-up and quota; unsupported concurrency blocks.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 12.2.6.4. Validate and atomically cut over
+
+Same snapshot scan/index oracle, old root pinned, rollback and restartable recovery.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 12.2.7. Implement migration recovery and cleanup
 
@@ -1772,6 +2921,32 @@ Explicit type or unambiguous inference, arbitrary-width values, no interpolation
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 13.2.3.1. Represent parameter type and nullability explicitly
+
+No string interpolation, unknown/ambiguous type inference returns diagnostic.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 13.2.3.2. Bind arbitrary-width values losslessly
+
+Preserve raw type/context and exact numeric value, checked conversions only.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 13.2.3.3. Validate parameter count and lifetime
+
+Missing/extra bind, owned or retained value, safe reuse across executions.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 13.2.3.4. Test injection-like and boundary parameter values
+
+Treat SQL text as data, exact huge integer and NULL/MISSING semantics.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 13.2.4. Implement expression type checker
 
 Exact promotions, invalid operations, null/missing propagation and output schema.
@@ -1856,6 +3031,32 @@ Only safe deterministic predicates, join/outer semantics preserved and storage c
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 14.1.1.1. Check predicate determinism and errors
+
+No volatile/unsafe function evaluation reordering, explicit error semantics.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 14.1.1.2. Check join and null-extension preconditions
+
+Outer join pushdown only when equivalence proven, preserve UNKNOWN and MISSING.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 14.1.1.3. Check storage capability and comparator
+
+Pushdown uses exact same semantics, residual recheck when incomplete.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 14.1.1.4. Verify pushed versus original plan
+
+Independent rows/multiplicity, null/missing, nested and error cases.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 14.1.2. Implement projection pruning
 
 Retain required keys/visibility/constraint columns, nested projections and output schema.
@@ -1920,6 +3121,32 @@ IO pages, CPU, memory, spill, random/sequential and engine capability; calibrate
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 14.2.4.1. Define cost units and overflow-safe arithmetic
+
+IO pages/bytes, CPU work, memory/spill and estimated rows; saturate or reject impossible values.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 14.2.4.2. Estimate scan versus index costs
+
+Selectivity, random IO, visibility recheck, clustered versus scattered access; no guarantee from estimates.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 14.2.4.3. Estimate join and aggregate memory
+
+Build side size, skew, spill and partition costs; use bounded fallback.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 14.2.4.4. Calibrate with matched workloads
+
+Collect actual metrics, keep estimates distinct, update policy without changing results.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 14.2.5. Implement plan enumeration and budget
 
 Bounded alternatives/join order, deterministic tie break, fallback plan.
@@ -1963,6 +3190,32 @@ Typed schema, batch ownership, snapshot context, status/end and cancellation.
 Packed core value buffers, presence/validity, stable row identity, no per-cell heap by default.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 15.1.2.1. Define column vector descriptor
+
+Logical type/context, count, presence/validity and packed offsets/stride; no per-cell heap.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 15.1.2.2. Define selection vector and row identity
+
+Checked ordinals, stable RecordID and multiplicity; no accidental duplicate elimination.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 15.1.2.3. Retain source lifetime or copy explicitly
+
+Borrowed mapped/page spans pin backing; bounded owned batch when necessary.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 15.1.2.4. Test mixed width and proposed-type batch paths
+
+Exact bytes, null/missing, cancellation, oversized element and scalar equivalence.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 15.1.3. Implement sequential and index scans
 
@@ -2016,6 +3269,32 @@ Exact typed keys, collision checks, build budget and partitioned spill; skew fal
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 15.2.2.1. Build hash table with typed key semantics
+
+Full equality on collision, join null/missing policy, preserve duplicates.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 15.2.2.2. Reserve build memory and partition on pressure
+
+Checked quota, spill exact typed rows to owned temp files, no unbounded table.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 15.2.2.3. Probe and emit bag multiplicity
+
+Inner/left unmatched behavior, residual predicate and stable schema; no accidental distinct.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 15.2.2.4. Test skew and recursive spill limits
+
+Hot key, colliding keys, tiny budget and fallback nested-loop; compare reference join.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 15.2.3. Implement merge join
 
 Verified compatible order, duplicate groups, bounded buffering and fallback.
@@ -2028,6 +3307,32 @@ Exact group keys and arbitrary-width accumulators, overflow-safe counts, spill p
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 15.2.4.1. Define accumulator state by aggregate
+
+COUNT checked, SUM exact arbitrary width, AVG precision policy, MIN/MAX comparator.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 15.2.4.2. Group by exact typed keys
+
+NULL/MISSING grouping defined, hash collisions verified, preserve empty-input behavior.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 15.2.4.3. Spill and merge partial groups
+
+Associativity/rounding policy reviewed; no silent precision loss or duplicate groups.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 15.2.4.4. Verify native/big and hash/sort agreement
+
+Huge sums, skew, empty, null/missing and constrained memory.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 15.2.5. Implement sort aggregation
 
 Ordered grouping, merge across batches, same results as hash.
@@ -2039,6 +3344,32 @@ Ordered grouping, merge across batches, same results as hash.
 Bounded runs, stable comparator version, k-way merge, temp cleanup and disk budget.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 15.2.6.1. Generate bounded sorted runs
+
+Exact total comparator, stable tie policy where requested, budget and safe temporary serialization.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 15.2.6.2. Merge runs with bounded fan-in
+
+Checked cursors, priority queue, preserve all rows and comparator version.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 15.2.6.3. Clean temporary state on cancel/error
+
+Release handles/quota and delete only owned temp files; no leaked source mutation.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 15.2.6.4. Verify external versus in-memory sort
+
+Arbitrary-width keys, duplicates, null/missing, tiny budget and partial IO failure.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 15.2.7. Implement top-K optimization
 
@@ -2158,6 +3489,32 @@ Exact typed values, offset checks, presence/validity and arbitrary widths, no pe
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 16.2.2.1. Implement fixed-stride value buffer
+
+Checked count*width, descriptor identity, direct index and exact byte span.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 16.2.2.2. Implement variable offset buffer
+
+Count+1 monotone offsets, exact terminal extent, empty distinct from null/missing.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 16.2.2.3. Implement independent presence and validity planes
+
+Low-bit-first if approved, no implicit default, padding policy and row count checked.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 16.2.2.4. Verify row versus column exact reconstruction
+
+Mixed widths, nested values, COLOR/UUID/GRADIENT only after gate, all raw identity retained.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 16.2.3. Implement dictionary/adaptive encodings
 
 Approved core codecs, exact typed dictionary, index bounds and lossless decode.
@@ -2175,6 +3532,32 @@ Read selected columns, selection vectors and conservative zone maps; scan oracle
 Snapshot-visible base+delta merge, stable row IDs and tombstones; no stale statistics correctness issue.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 16.2.5.1. Define base row identity and delta key
+
+Stable RecordID, column/field ID, commit sequence and exact typed update.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 16.2.5.2. Merge snapshot-visible base/delta
+
+Latest visible version, delete/tombstone and own writes, no duplicate row.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 16.2.5.3. Maintain conservative statistics
+
+Updates invalidate or widen zone maps; no false pruning of delta values.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 16.2.5.4. Verify update/delete across compaction
+
+Old reader sees prior row group, new reader merged state, exact row oracle.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 16.2.6. Implement row-group compaction
 
@@ -2262,6 +3645,32 @@ Durable run before root publish, WAL retention until recovery-safe, orphan clean
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 16.4.4.1. Freeze immutable run and verify digest
+
+Sorted typed keys, visible versions, footer/index and exact bytes before publish.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 16.4.4.2. Sync run and required directory entries
+
+No manifest references to nondurable segment; preserve source WAL.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 16.4.4.3. Publish new run set atomically
+
+Generation and manifest commit, old roots retained until safe, failed flush leaves orphan only.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 16.4.4.4. Verify crash at each flush boundary
+
+Restore memtable from retained WAL, no lost acknowledged write or duplicate visible key.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 16.4.5. Implement Bloom filter as accelerator
 
 No false negatives for actual keys, false positives only increase IO; version/hash and corruption fallback.
@@ -2273,6 +3682,32 @@ No false negatives for actual keys, false positives only increase IO; version/ha
 Select overlapping runs, preserve sequence and tombstones until safe, atomic replacement.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 16.4.6.1. Select overlapping run set by policy
+
+Leveled/tiered candidate, bounds and snapshot horizons, no unbounded work.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 16.4.6.2. Merge keys and versions exactly
+
+Stable comparator, newest visible per snapshot, retain older versions needed by pins.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 16.4.6.3. Drop tombstones only when safe
+
+No older overlapping value can reappear and no snapshot needs tombstone; prove coverage.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 16.4.6.4. Publish replacement and reclaim old runs
+
+Sync output before root switch, retain old root/pins, verify crash and amplification.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 16.4.7. Implement bounded compaction scheduling
 
@@ -2524,6 +3959,32 @@ Pin snapshot, stream bounded files/chunks, validate hashes and publish manifest 
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 17.2.2.1. Capture consistent backup root and log pin
+
+Atomic snapshot/CSN and manifest, pin needed segments/WAL before copying.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 17.2.2.2. Stream and hash required files
+
+Bounded chunks, exact segment identity/length, reject changed/missing source.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 17.2.2.3. Verify complete backup before publication
+
+Manifest lists every required dependency and digest, publish last under selected durability.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 17.2.2.4. Test backup while writer commits
+
+Restore exact pinned snapshot, no future/partial rows, cancel releases pin and leaves no valid incomplete backup.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 17.2.3. Implement incremental backup candidate
 
 Approved immutable blocks/deltas, base identity, exact reconstruction, retention chain and missing-base error.
@@ -2625,6 +4086,32 @@ Explicit key lookup, no embedded secrets, key unavailable vs integrity failure.
 Unique nonce per key, stable DB/page/segment/generation context, relocation/reuse rules reviewed.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 18.2.3.1. Define authenticated identity context
+
+DB/segment/page or blob identity, generation, codec and sizes as approved AAD.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 18.2.3.2. Define nonce generation and uniqueness policy
+
+Provider-generated or reviewed counter, no reuse per key across crash/rotation; fail if guarantee unavailable.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 18.2.3.3. Define relocation and replay admission
+
+Changed AAD requires reauthentication; trusted root/version policy for replay.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 18.2.3.4. Verify wrong context and nonce failure
+
+Alter location/generation/key/tag, provider fail, no plaintext or unsafe fallback.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 18.2.4. Implement auth-before-use and bounded decode
 
@@ -2753,6 +4240,32 @@ Database must handle data larger than RAM. Unified budget manager tracks persist
 Retained/reserved/pinned/scratch/peak bytes, checked quotas and fair reservations.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 20.1.1.1. Define reservation categories
+
+Page frames, cache metadata, pinned views, private writes, WAL, query/operator, codec and IO scratch.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 20.1.1.2. Reserve before allocating
+
+Checked total, per-query/transaction cap and global cap, release on cancel/error.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 20.1.1.3. Account transient peak and spill disk separately
+
+Include simultaneous source/decoded/staged buffers, file quotas, mapped residency distinction.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 20.1.1.4. Test nested pressure and rollback
+
+Multiple sessions, oversized batch, dirty pool and spill failure; no budget bypass or data loss.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 20.1.2. Implement spill manager
 
@@ -2914,11 +4427,63 @@ Commit, row/index/catalog/allocation, checkpoint, recovery, compaction, migratio
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
 
+
+##### 21.2.4.1. Enumerate commit and data-write boundaries
+
+Before/after WAL append/sync, visibility, ACK, page writes and root publication.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 21.2.4.2. Enumerate maintenance boundaries
+
+Checkpoint, rotation/delete, compaction, index build, DDL, backup and restore.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 21.2.4.3. Run deterministic fault per boundary
+
+Repeat from same initial image and operations, record exact injected event and fault model.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 21.2.4.4. Compare recovered state to independent oracle
+
+Committed prefix, catalog/index/free-space consistency, no partial effects; reopen twice.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+
 #### 21.2.5. Implement recovered state oracle
 
 Durable acknowledged commits survive under policy, incomplete no partial effect, unknown outcome resolved via token.
 
 **Acceptance:** Provide the exact applicable DBD/spec decision, implementation or reviewed contract, independent expected outcome and observed evidence. Exercise stated positive, boundary, failure and compatibility cases where applicable; no completion by placeholder.
+
+
+##### 21.2.5.1. Capture request and reply log outside DB
+
+Record transaction token, ordering, ACK and lost reply independent of crash.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 21.2.5.2. Derive allowed committed set
+
+Synchronous ACK must survive declared model; durable unacknowledged may survive, incomplete never partial.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 21.2.5.3. Compare exact logical state and metadata
+
+Scan rows, indexes, constraints, catalog and free-space reachability; preserve raw bits.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
+##### 21.2.5.4. Verify unknown outcome resolution
+
+Query durable token after restart, no duplicate retry, repeated recovery same state.
+
+**Acceptance:** Verify this narrow requirement independently, including the named boundaries or failure cases, with exact decision/version and observed result. Keep unchecked until evidence exists.
+
 
 #### 21.2.6. Implement repeated recovery verification
 

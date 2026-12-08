@@ -10,11 +10,14 @@
   "existing_documentation_files": 5,
   "architecture_sections": 24,
   "groups": 68,
-  "roadmap_items": 583,
+  "roadmap_items": 824,
   "checked_documentation_or_mapping": 32,
   "open_database_decisions": 44,
   "new_wire_approval": false,
   "new_engine_implementation": false,
   "new_test_execution": false,
-  "release_claim": false
+  "release_claim": false,
+  "granular_parent_expansions": 58,
+  "maximum_requirement_depth": 5,
+  "architecture_lines": 5083
 }
