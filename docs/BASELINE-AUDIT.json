@@ -1,0 +1,20 @@
+{
+  "audit_date": "2026-12-08",
+  "repository_baseline": "8dda03b876896af41911a24790bbc3ff9f97aa03da69fcb7c1d2fa54f0a76aa1",
+  "spec_reference": "d6da56d4c15e3739cd647eef85d017a6f85b5d0333fe6628e417b7b496ca6a48",
+  "core_reference": "b95daa55d08c99e1d4849cb1b823a19d7fcb9f7e2965c090649ff1f1f4288e28",
+  "conformance_reference": "1bb6d6289663c4ead147676347944ace490ae85e0de32af05a6b476f18b1d9f1",
+  "baseline_source_files": 0,
+  "baseline_build_files": 0,
+  "baseline_test_files": 0,
+  "existing_documentation_files": 5,
+  "architecture_sections": 24,
+  "groups": 68,
+  "roadmap_items": 583,
+  "checked_documentation_or_mapping": 32,
+  "open_database_decisions": 44,
+  "new_wire_approval": false,
+  "new_engine_implementation": false,
+  "new_test_execution": false,
+  "release_claim": false
+}

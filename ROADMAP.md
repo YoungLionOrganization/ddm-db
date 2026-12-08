@@ -1,79 +1,711 @@
-# Database engineering roadmap
+# DDM DB — Granular Engineering Roadmap
 
-All milestones below are planned. The current delivery documents the design. There is no published implementation or passing test report. The DB labels below identify planned deliverables within this repository. Program phases and format decisions are maintained in [ddm-spec](https://github.com/YoungLionOrganization/ddm-spec/blob/main/ROADMAP-PROGRAM.md).
+Baseline `8dda03b876896af41911a24790bbc3ff9f97aa03da69fcb7c1d2fa54f0a76aa1`. [Architecture](ARCHITECTURE.md) · [Open decisions](docs/OPEN-DECISIONS.md) · [Legacy DB-1–DB-5](docs/ROADMAP-LEGACY.md).
 
-## DB-1. Pages, catalog, and clean reopen
+## Rules for agents and maintainers
 
-**Dependencies.** Pin the Core reader and a versioned specification for the headers, schema references, logical values, physical widths, and stable references that this engine consumes. Document how the catalog identifies its root and how readers handle unsupported versions.
+- Stable hierarchical IDs never renumber. Checked inventory means existing documentation/mapping only. No source/build/test existed at baseline; no implementation checkbox marked complete.
+- Read [shared architecture preamble](ARCHITECTURE.md#L1-L56) once, then selected linked ranges, necessary ancestors, DBD decision and approved spec/core/conformance rule. Do not load the entire historical design by default.
+- Prioritize G0 then G1 clean reopen, G2 durable transaction, G3 MVCC, G4 query, G5 engines and maintenance. Tests/security/budgets accompany each increment, not deferred to the end.
+- Close a task only with exact implementation commit, relevant approved decision/spec version, independent expected behavior and observed test evidence. Distinguish proposed, implemented, tested and released. Parent checked only if all children checked.
+- Keep ordinary atomic English Conventional Commits. After architecture edits run `python3 tools/sync_roadmap_refs.py`; before commit run `python3 tools/sync_roadmap_refs.py --check`. Parent link covers its own contract, not every descendant.
 
-**Delivery.** Implement a bounded file reader and page manager first, then catalog lookup, a record manager with slotted pages, a bounded buffer pool, and primary lookup. Track slot generations when reusing space. Define the mapping from logical record ID to physical location before implementing relocation. Keep an unindexed table scan available as an independent reference.
+## 1. Governance, component architecture and milestones
 
-**Acceptance.** Create a table, insert keys spanning UINT width boundaries, grow a record until it moves, delete a different record, reuse space, and reopen cleanly. Resolve the moved row through its original ID. An obsolete physical reference must fail safely. Compare all live records and values from the table scan with the primary index. Repeat with a buffer budget smaller than the data set to force eviction.
+- [ ] 1.1 Authority, scope and compatibility — [Architecture L61–L63](ARCHITECTURE.md#L61-L63)
+  - [x] 1.1.1 Record existing documentation-only baseline — baseline documentation/mapping — [Architecture L65–L69](ARCHITECTURE.md#L65-L69)
+  - [x] 1.1.2 Preserve original design and milestone provenance — baseline documentation/mapping — [Architecture L71–L75](ARCHITECTURE.md#L71-L75)
+  - [ ] 1.1.3 Define support capability manifest — [Architecture L77–L81](ARCHITECTURE.md#L77-L81)
+  - [ ] 1.1.4 Pin dependency revisions — [Architecture L83–L87](ARCHITECTURE.md#L83-L87)
+  - [ ] 1.1.5 Define compatibility decision protocol — [Architecture L89–L93](ARCHITECTURE.md#L89-L93)
+  - [ ] 1.1.6 Define release milestone boundaries — [Architecture L95–L99](ARCHITECTURE.md#L95-L99)
 
-**Evidence.** Record catalog version and root, logical IDs, page/slot generations before and after movement, the logical contents expected after reopen, and the scan/index comparison. Include a truncated page and a bad slot extent with their expected diagnostics.
+- [ ] 1.2 Engineering and module topology — [Architecture L101–L103](ARCHITECTURE.md#L101-L103)
+  - [ ] 1.2.1 Create build and package skeleton — [Architecture L105–L109](ARCHITECTURE.md#L105-L109)
+  - [ ] 1.2.2 Define dependency graph and interfaces — [Architecture L111–L115](ARCHITECTURE.md#L111-L115)
+  - [ ] 1.2.3 Define public error/result contract — [Architecture L117–L121](ARCHITECTURE.md#L117-L121)
+  - [ ] 1.2.4 Implement configuration and feature registry — [Architecture L123–L127](ARCHITECTURE.md#L123-L127)
+  - [ ] 1.2.5 Implement platform abstraction and test injection — [Architecture L129–L133](ARCHITECTURE.md#L129-L133)
+  - [ ] 1.2.6 Establish incremental CI and release hygiene — [Architecture L135–L139](ARCHITECTURE.md#L135-L139)
 
-## DB-2. Atomic mutations, durable commits, and restart
+- [ ] 1.3 Milestone dependency gates — [Architecture L141–L143](ARCHITECTURE.md#L141-L143)
+  - [ ] 1.3.1 Define G0 foundation acceptance — [Architecture L145–L149](ARCHITECTURE.md#L145-L149)
+  - [ ] 1.3.2 Define G1 clean reopen acceptance — [Architecture L151–L155](ARCHITECTURE.md#L151-L155)
+  - [ ] 1.3.3 Define G2 durability acceptance — [Architecture L157–L161](ARCHITECTURE.md#L157-L161)
+  - [ ] 1.3.4 Define G3 visibility acceptance — [Architecture L163–L167](ARCHITECTURE.md#L163-L167)
+  - [ ] 1.3.5 Define G4 query acceptance — [Architecture L169–L173](ARCHITECTURE.md#L169-L173)
+  - [ ] 1.3.6 Define G5 engine release acceptance — [Architecture L175–L179](ARCHITECTURE.md#L175-L179)
 
-**Dependencies.** DB-1 provides reproducible clean reopen. Select the durability policy, recovery algorithm, page flush policy, checksum coverage, and restart behavior for an incomplete journal tail.
+## 2. DDM logical values and database semantics
 
-**Delivery.** Treat row, index, space allocation, and catalog mutations as participants in a transaction. Add secondary indexes, unique constraint checks, rollback, restart, checkpoints, and safe log reclamation. Instrument writes and flushes at deterministic boundaries. Record commit acknowledgments outside the process under test.
+- [ ] 2.1 Logical value integration and typed identity — [Architecture L185–L187](ARCHITECTURE.md#L185-L187)
+  - [ ] 2.1.1 Integrate public core value views — [Architecture L189–L193](ARCHITECTURE.md#L189-L193)
+  - [ ] 2.1.2 Implement arbitrary-width INT/UINT compare — [Architecture L195–L199](ARCHITECTURE.md#L195-L199)
+  - [ ] 2.1.3 Implement exact decimal operations — [Architecture L201–L205](ARCHITECTURE.md#L201-L205)
+  - [ ] 2.1.4 Define FLOAT query and index ordering — [Architecture L207–L211](ARCHITECTURE.md#L207-L211)
+  - [ ] 2.1.5 Define string and bytes collation — [Architecture L213–L217](ARCHITECTURE.md#L213-L217)
+  - [ ] 2.1.6 Define temporal and custom value semantics — [Architecture L219–L223](ARCHITECTURE.md#L219-L223)
+  - [ ] 2.1.7 Implement nested typed traversal — [Architecture L225–L229](ARCHITECTURE.md#L225-L229)
 
-| Interruption or failure | Acceptance observation |
-|---|---|
-| A secondary key changes and the transaction aborts | The old key still resolves to the row and the new key yields no entry. |
-| A process dies during a journal frame or before the commit becomes durable | Ignore an incomplete trailing frame according to policy. A transaction lacking a valid durable commit leaves no partial row or index effects under the proposed WAL design. |
-| A commit becomes durable immediately before the client receives the reply | The transaction survives restart under synchronous durability. Record the client's outcome as unknown. |
-| The process dies after acknowledgment while data or index pages are still dirty | The acknowledged transaction survives. Catalog, both indexes, and row scans agree. |
-| Disk space runs out during a write, or a flush reports an error | Report the error under the selected policy, suppress a success acknowledgment when durability is unknown, and reconcile the complete transaction at restart. |
-| A crash interrupts checkpoint publication or restart itself | Reopening twice yields the same logical rows and catalog. Every log segment needed from the chosen valid checkpoint remains available. |
+- [ ] 2.2 NULL, MISSING, defaults and expression semantics — [Architecture L231–L233](ARCHITECTURE.md#L231-L233)
+  - [ ] 2.2.1 Define raw and resolved access — [Architecture L235–L239](ARCHITECTURE.md#L235-L239)
+  - [ ] 2.2.2 Specify truth tables — [Architecture L241–L245](ARCHITECTURE.md#L241-L245)
+  - [ ] 2.2.3 Specify sorting and grouping — [Architecture L247–L251](ARCHITECTURE.md#L247-L251)
+  - [ ] 2.2.4 Specify uniqueness and foreign-key null rules — [Architecture L253–L257](ARCHITECTURE.md#L253-L257)
+  - [ ] 2.2.5 Define numeric type promotion — [Architecture L259–L263](ARCHITECTURE.md#L259-L263)
+  - [ ] 2.2.6 Create independent expression truth-table fixtures — [Architecture L265–L269](ARCHITECTURE.md#L265-L269)
 
-**Evidence.** For each run publish the initial image identity, ordered operations and acknowledgment log, injection event, persisted file state or reproducible generator, expected result, and recovered scan and index results. State whether the harness models process termination, power loss, partial writes, or other filesystem behavior.
+- [ ] 2.3 COLOR, UUID and GRADIENT integration — [Architecture L271–L273](ARCHITECTURE.md#L271-L273)
+  - [ ] 2.3.1 Gate proposed logical types on spec/core capability — [Architecture L275–L279](ARCHITECTURE.md#L275-L279)
+  - [ ] 2.3.2 Preserve COLOR exact descriptor and samples — [Architecture L281–L285](ARCHITECTURE.md#L281-L285)
+  - [ ] 2.3.3 Define COLOR query and key policy — [Architecture L287–L291](ARCHITECTURE.md#L287-L291)
+  - [ ] 2.3.4 Preserve UUID RFC 16-octet identity — [Architecture L293–L297](ARCHITECTURE.md#L293-L297)
+  - [ ] 2.3.5 Define UUID unique and range indexes — [Architecture L299–L303](ARCHITECTURE.md#L299-L303)
+  - [ ] 2.3.6 Preserve GRADIENT exact stop semantics — [Architecture L305–L309](ARCHITECTURE.md#L305-L309)
+  - [ ] 2.3.7 Define explicit gradient evaluation functions — [Architecture L311–L315](ARCHITECTURE.md#L311-L315)
+  - [ ] 2.3.8 Verify generic API and packed batch storage — [Architecture L317–L321](ARCHITECTURE.md#L317-L321)
 
-## DB-3. Snapshots, concurrency, and schema changes
+## 3. Database files, manifest and filesystem
 
-**Dependencies.** DB-2 establishes atomic updates across a row and its indexes. Specify the first supported isolation level, the instant at which it takes a snapshot, the conflict rule, and when an old version can be reclaimed.
+- [ ] 3.1 Database organization and manifest — [Architecture L327–L329](ARCHITECTURE.md#L327-L329)
+  - [ ] 3.1.1 Specify database identity and format discovery — [Architecture L331–L335](ARCHITECTURE.md#L331-L335)
+  - [ ] 3.1.2 Specify manifest logical fields — [Architecture L337–L341](ARCHITECTURE.md#L337-L341)
+  - [ ] 3.1.3 Specify directory mode structure — [Architecture L343–L347](ARCHITECTURE.md#L343-L347)
+  - [ ] 3.1.4 Specify single-file mode boundary — [Architecture L349–L353](ARCHITECTURE.md#L349-L353)
+  - [ ] 3.1.5 Define open/create lifecycle — [Architecture L355–L359](ARCHITECTURE.md#L355-L359)
+  - [ ] 3.1.6 Define close and destruction lifecycle — [Architecture L361–L365](ARCHITECTURE.md#L361-L365)
+  - [ ] 3.1.7 Define feature/version upgrade and downgrade — [Architecture L367–L371](ARCHITECTURE.md#L367-L371)
 
-**Delivery.** Implement version visibility in both scan and index paths. Define transaction conflicts, snapshot pinning, and catalog version binding. Classify each schema change as metadata-only, requiring a rewrite, or requiring index rebuilding.
+- [ ] 3.2 Root publication and persistent identities — [Architecture L373–L375](ARCHITECTURE.md#L373-L375)
+  - [ ] 3.2.1 Define root-set atomicity — [Architecture L377–L381](ARCHITECTURE.md#L377-L381)
+  - [ ] 3.2.2 Define redundant root validation — [Architecture L383–L387](ARCHITECTURE.md#L383-L387)
+  - [ ] 3.2.3 Define publication sequence — [Architecture L389–L393](ARCHITECTURE.md#L389-L393)
+  - [ ] 3.2.4 Define generation and sequence exhaustion — [Architecture L395–L399](ARCHITECTURE.md#L395-L399)
+  - [ ] 3.2.5 Define segment identity and lifecycle — [Architecture L401–L405](ARCHITECTURE.md#L401-L405)
+  - [ ] 3.2.6 Implement orphan discovery without destructive recovery — [Architecture L407–L411](ARCHITECTURE.md#L407-L411)
 
-**Acceptance.** Open a reader, replace an indexed value in a second session, commit the writer, and start a third session. Check each reader's result against its declared isolation contract before and after vacuum. Hold a snapshot across a catalog change and a row relocation. Verify the defined bind, retry, or rejection outcome for that reader. Exercise lost-update and write-skew schedules and compare outcomes with the claimed isolation level.
+- [ ] 3.3 Filesystem abstraction and multiprocess policy — [Architecture L413–L415](ARCHITECTURE.md#L413-L415)
+  - [ ] 3.3.1 Implement exact positional read/write — [Architecture L417–L421](ARCHITECTURE.md#L417-L421)
+  - [ ] 3.3.2 Implement file sync and directory sync abstraction — [Architecture L423–L427](ARCHITECTURE.md#L423-L427)
+  - [ ] 3.3.3 Implement file creation/rename/truncate primitives — [Architecture L429–L433](ARCHITECTURE.md#L429-L433)
+  - [ ] 3.3.4 Define process ownership and file locking — [Architecture L435–L439](ARCHITECTURE.md#L435-L439)
+  - [ ] 3.3.5 Define filesystem capability discovery — [Architecture L441–L445](ARCHITECTURE.md#L441-L445)
+  - [ ] 3.3.6 Implement fault-injectable IO — [Architecture L447–L451](ARCHITECTURE.md#L447-L451)
 
-**Evidence.** Publish the session schedule, isolation level, commit order, observed rows and errors, catalog versions bound to each plan, and the reclamation point for obsolete versions.
+## 4. Page manager, allocator and overflow
 
-## DB-4. Query language and execution
+- [ ] 4.1 Page grammar and safe addressing — [Architecture L457–L459](ARCHITECTURE.md#L457-L459)
+  - [ ] 4.1.1 Define page size and header field table — [Architecture L461–L465](ARCHITECTURE.md#L461-L465)
+  - [ ] 4.1.2 Define page kinds and admission — [Architecture L467–L471](ARCHITECTURE.md#L467-L471)
+  - [ ] 4.1.3 Define page identity and physical mapping — [Architecture L473–L477](ARCHITECTURE.md#L473-L477)
+  - [ ] 4.1.4 Define page checksum and torn-page policy — [Architecture L479–L483](ARCHITECTURE.md#L479-L483)
+  - [ ] 4.1.5 Implement bounded page reader/validator — [Architecture L485–L489](ARCHITECTURE.md#L485-L489)
+  - [ ] 4.1.6 Implement page encoder and write staging — [Architecture L491–L495](ARCHITECTURE.md#L491-L495)
+  - [ ] 4.1.7 Test page boundaries and malformed cases — [Architecture L497–L501](ARCHITECTURE.md#L497-L501)
 
-**Dependencies.** DB-1 supplies a scan oracle and DB-3 defines visibility. Pin the Core equality and ordering semantics and settle the query meaning of NULL, MISSING, and default values.
+- [ ] 4.2 Allocation, free space and extent management — [Architecture L503–L505](ARCHITECTURE.md#L503-L505)
+  - [ ] 4.2.1 Define allocation and free state machine — [Architecture L507–L511](ARCHITECTURE.md#L507-L511)
+  - [ ] 4.2.2 Implement transactional allocation map — [Architecture L513–L517](ARCHITECTURE.md#L513-L517)
+  - [ ] 4.2.3 Implement free-space search and coalescing — [Architecture L519–L523](ARCHITECTURE.md#L519-L523)
+  - [ ] 4.2.4 Implement file extension and quota checks — [Architecture L525–L529](ARCHITECTURE.md#L525-L529)
+  - [ ] 4.2.5 Implement delayed reuse and generation checks — [Architecture L531–L535](ARCHITECTURE.md#L531-L535)
+  - [ ] 4.2.6 Implement free-space rebuild/verify — [Architecture L537–L541](ARCHITECTURE.md#L537-L541)
+  - [ ] 4.2.7 Test allocator crash and concurrency schedules — [Architecture L543–L547](ARCHITECTURE.md#L543-L547)
 
-**Delivery.** Start with parameterized scan, filter, projection, and ordering over one row table. After the binder resolves field IDs and types, add index selection, nested paths, aggregates, and joins. Use a physical-plan explanation to expose access method and ordering assumptions.
+- [ ] 4.3 Slotted data page and compaction — [Architecture L549–L551](ARCHITECTURE.md#L549-L551)
+  - [ ] 4.3.1 Specify slot directory and record area grammar — [Architecture L553–L557](ARCHITECTURE.md#L553-L557)
+  - [ ] 4.3.2 Implement slot lookup and validation — [Architecture L559–L563](ARCHITECTURE.md#L559-L563)
+  - [ ] 4.3.3 Implement insertion and slot reuse — [Architecture L565–L569](ARCHITECTURE.md#L565-L569)
+  - [ ] 4.3.4 Implement in-page update and relocation decision — [Architecture L571–L575](ARCHITECTURE.md#L571-L575)
+  - [ ] 4.3.5 Implement in-page compaction — [Architecture L577–L581](ARCHITECTURE.md#L577-L581)
+  - [ ] 4.3.6 Implement page fragmentation/free-space accounting — [Architecture L583–L587](ARCHITECTURE.md#L583-L587)
+  - [ ] 4.3.7 Test slot boundaries, overlap and relocation — [Architecture L589–L593](ARCHITECTURE.md#L589-L593)
 
-**Acceptance.** Run the same bound query using a sequential scan and a secondary index at the same snapshot. Compare ordered results under a total ORDER BY and row multiplicities for unordered queries. Include unequal-width encodings of the same integer, absent nested fields, explicit NULLs, duplicate join keys, and a sum wider than its inputs. Capture the operator tree and expected type for each result.
+- [ ] 4.4 Overflow, LOB and large values — [Architecture L595–L597](ARCHITECTURE.md#L595-L597)
+  - [ ] 4.4.1 Define overflow reference and ownership — [Architecture L599–L603](ARCHITECTURE.md#L599-L603)
+  - [ ] 4.4.2 Define large-record split strategy — [Architecture L605–L609](ARCHITECTURE.md#L605-L609)
+  - [ ] 4.4.3 Implement bounded chain/chunk reading — [Architecture L611–L615](ARCHITECTURE.md#L611-L615)
+  - [ ] 4.4.4 Implement transactional overflow allocation and replacement — [Architecture L617–L621](ARCHITECTURE.md#L617-L621)
+  - [ ] 4.4.5 Integrate BlobDDM codec/auth policy — [Architecture L623–L627](ARCHITECTURE.md#L623-L627)
+  - [ ] 4.4.6 Implement streaming large-value API — [Architecture L629–L633](ARCHITECTURE.md#L629-L633)
+  - [ ] 4.4.7 Test overflow lifecycle — [Architecture L635–L639](ARCHITECTURE.md#L635-L639)
 
-**Evidence.** Publish queries, parameters, schema, data set or seed, snapshot, expected results, and the plans actually exercised. Separate estimates from measured rows and timings.
+## 5. Buffer pool, caching and IO
 
-## DB-5. Additional engines and maintenance
+- [ ] 5.1 Buffer pool frame lifecycle — [Architecture L645–L647](ARCHITECTURE.md#L645-L647)
+  - [ ] 5.1.1 Define frame state machine — [Architecture L649–L653](ARCHITECTURE.md#L649-L653)
+  - [ ] 5.1.2 Implement page fetch and duplicate-read suppression — [Architecture L655–L659](ARCHITECTURE.md#L655-L659)
+  - [ ] 5.1.3 Implement RAII pin/unpin and read/write guards — [Architecture L661–L665](ARCHITECTURE.md#L661-L665)
+  - [ ] 5.1.4 Implement dirty state and WAL-aware flush gate — [Architecture L667–L671](ARCHITECTURE.md#L667-L671)
+  - [ ] 5.1.5 Implement eviction and memory-pressure behavior — [Architecture L673–L677](ARCHITECTURE.md#L673-L677)
+  - [ ] 5.1.6 Implement shutdown and drain — [Architecture L679–L683](ARCHITECTURE.md#L679-L683)
+  - [ ] 5.1.7 Test frame lifecycle concurrency — [Architecture L685–L689](ARCHITECTURE.md#L685-L689)
 
-**Dependencies.** DB-2 and DB-3 supply the transaction and snapshot contracts. Introduce one additional engine at a time after documenting its supported operations and crash model.
+- [ ] 5.2 Replacement, prefetch and cache policy — [Architecture L691–L693](ARCHITECTURE.md#L691-L693)
+  - [ ] 5.2.1 Implement bounded baseline replacement — [Architecture L695–L699](ARCHITECTURE.md#L695-L699)
+  - [ ] 5.2.2 Implement scan-resistant admission — [Architecture L701–L705](ARCHITECTURE.md#L701-L705)
+  - [ ] 5.2.3 Implement bounded read-ahead and prefetch — [Architecture L707–L711](ARCHITECTURE.md#L707-L711)
+  - [ ] 5.2.4 Implement cache invalidation by generation/revision — [Architecture L713–L717](ARCHITECTURE.md#L713-L717)
+  - [ ] 5.2.5 Implement memory accounting — [Architecture L719–L723](ARCHITECTURE.md#L719-L723)
+  - [ ] 5.2.6 Implement adaptive tuning policy — [Architecture L725–L729](ARCHITECTURE.md#L725-L729)
+  - [ ] 5.2.7 Benchmark constrained-buffer workloads — [Architecture L731–L735](ARCHITECTURE.md#L731-L735)
 
-| Work item | First end-to-end gate |
-|---|---|
-| Columnar | Compare projected scans with row storage across mixed-width row groups, NULL validity, updates, and compaction. |
-| Key-value and sorted runs | Force a hash collision and a run overlap. Resolve keys by logical equality and keep an older snapshot readable across tombstone compaction. |
-| Graph and time-series | Traverse a cycle with a shared target under a work budget. Compare range queries over out-of-order samples with a sorted reference set. |
-| Other profiles | Before claiming support for EventDDM, SparseDDM, or TensorDDM, identify its DB operations and publish a round-trip with replay, default/missing, or shape/stride checks as applicable. |
-| Hybrid transactions | Reject unsupported engine combinations before mutating either participant. A supported combination must recover all participating tables together. |
-| Backup, restore, and maintenance | Restore a snapshot into an empty directory. Compare catalog, logical rows, and indexes. Omit a required segment and verify explicit restore failure. Repeat after an interrupted compaction or reindex. |
+## 6. Catalog and schema registry
 
-**Evidence.** Publish an engine capability table and correctness results for the same logical workload before benchmarking. Record data distribution, memory budget, hardware, versions, throughput, latency, and storage cost. For sorted runs, report read, write, and space amplification with their denominators.
+- [ ] 6.1 Catalog logical schema and root — [Architecture L741–L743](ARCHITECTURE.md#L741-L743)
+  - [ ] 6.1.1 Define database/namespace/table identities — [Architecture L745–L749](ARCHITECTURE.md#L745-L749)
+  - [ ] 6.1.2 Define table metadata — [Architecture L751–L755](ARCHITECTURE.md#L751-L755)
+  - [ ] 6.1.3 Define system catalog object types — [Architecture L757–L761](ARCHITECTURE.md#L757-L761)
+  - [ ] 6.1.4 Define catalog bootstrap — [Architecture L763–L767](ARCHITECTURE.md#L763-L767)
+  - [ ] 6.1.5 Implement catalog read and namespace resolution — [Architecture L769–L773](ARCHITECTURE.md#L769-L773)
+  - [ ] 6.1.6 Implement transactional catalog mutation — [Architecture L775–L779](ARCHITECTURE.md#L775-L779)
+  - [ ] 6.1.7 Test catalog consistency and reopen — [Architecture L781–L785](ARCHITECTURE.md#L781-L785)
 
-## Decisions that gate implementation
+- [ ] 6.2 Schema registry and layout binding — [Architecture L787–L789](ARCHITECTURE.md#L787-L789)
+  - [ ] 6.2.1 Integrate core schema catalog interface — [Architecture L791–L795](ARCHITECTURE.md#L791-L795)
+  - [ ] 6.2.2 Implement logical schema registry — [Architecture L797–L801](ARCHITECTURE.md#L797-L801)
+  - [ ] 6.2.3 Implement physical layout registry — [Architecture L803–L807](ARCHITECTURE.md#L803-L807)
+  - [ ] 6.2.4 Implement schema binding for reads/writes — [Architecture L809–L813](ARCHITECTURE.md#L809-L813)
+  - [ ] 6.2.5 Implement catalog cache and invalidation — [Architecture L815–L819](ARCHITECTURE.md#L815-L819)
+  - [ ] 6.2.6 Implement schema dependency graph — [Architecture L821–L825](ARCHITECTURE.md#L821-L825)
+  - [ ] 6.2.7 Test schema revisions and mixed layouts — [Architecture L827–L831](ARCHITECTURE.md#L827-L831)
 
-| Question | Required before | Evidence for a decision |
-|---|---|---|
-| How are catalog roots published and how does a reader distinguish an obsolete physical reference after slot reuse? | Freezing DB-1 page/file layout | Reopen and relocation traces including a reused slot. |
-| Which flush primitives and filesystem assumptions support each durability mode? What happens on an unknown commit outcome? | Advertising DB-2 durability | Crash matrix and client-visible acknowledgment outcomes on each claimed platform. |
-| Which isolation levels are promised, and which schema versions must stay readable while a snapshot is pinned? | DB-3 release | Explicit schedules with allowed outcomes plus a vacuum or online migration trace. |
-| How are NULL, MISSING, key collation, and arbitrary-width keys ordered for an index scan? | DB-4 indexed query equivalence | Independently reviewed expected results for equality, range lookup, and sorting. |
-| Which engine pairs support a shared atomic commit, and which operations can run during compaction or backup? | Enabling the corresponding DB-5 operations | Capability matrix, interruption tests, and a validated restore. |
+## 7. Record manager and stable row identity
 
-## Recording a milestone
+- [ ] 7.1 Record identity and row directory — [Architecture L837–L839](ARCHITECTURE.md#L837-L839)
+  - [ ] 7.1.1 Define RecordID allocation and lifetime — [Architecture L841–L845](ARCHITECTURE.md#L841-L845)
+  - [ ] 7.1.2 Define record version descriptor — [Architecture L847–L851](ARCHITECTURE.md#L847-L851)
+  - [ ] 7.1.3 Implement RecordID resolution — [Architecture L853–L857](ARCHITECTURE.md#L853-L857)
+  - [ ] 7.1.4 Implement insert and lookup — [Architecture L859–L863](ARCHITECTURE.md#L859-L863)
+  - [ ] 7.1.5 Implement update and relocation — [Architecture L865–L869](ARCHITECTURE.md#L865-L869)
+  - [ ] 7.1.6 Implement delete and tombstone lifecycle — [Architecture L871–L875](ARCHITECTURE.md#L871-L875)
+  - [ ] 7.1.7 Implement full independent row scan — [Architecture L877–L881](ARCHITECTURE.md#L877-L881)
+  - [ ] 7.1.8 Test clean reopen and identity oracle — [Architecture L883–L887](ARCHITECTURE.md#L883-L887)
 
-Link the implementation commit, specification revision, conformance case IDs and results, applicable operating system and filesystem, and outstanding deviations. If the next milestone depends on this contract, identify that dependency in its pull request. A proposed test case or illustrative byte sequence is a planning artifact until a reproducible execution report exists.
+- [ ] 7.2 Record encoding, mutation and streaming — [Architecture L889–L891](ARCHITECTURE.md#L889-L891)
+  - [ ] 7.2.1 Implement exact typed record encoding — [Architecture L893–L897](ARCHITECTURE.md#L893-L897)
+  - [ ] 7.2.2 Implement field projection without full decode — [Architecture L899–L903](ARCHITECTURE.md#L899-L903)
+  - [ ] 7.2.3 Implement partial row update — [Architecture L905–L909](ARCHITECTURE.md#L905-L909)
+  - [ ] 7.2.4 Implement width-growth and overflow policy — [Architecture L911–L915](ARCHITECTURE.md#L911-L915)
+  - [ ] 7.2.5 Implement batch insert/update staging — [Architecture L917–L921](ARCHITECTURE.md#L917-L921)
+  - [ ] 7.2.6 Implement streaming scan and cursor lifetime — [Architecture L923–L927](ARCHITECTURE.md#L923-L927)
+  - [ ] 7.2.7 Test mixed typed records and migration — [Architecture L929–L933](ARCHITECTURE.md#L929-L933)
+
+## 8. Transactions and ACID
+
+- [ ] 8.1 Transaction coordinator and lifecycle — [Architecture L939–L941](ARCHITECTURE.md#L939-L941)
+  - [ ] 8.1.1 Define transaction state machine — [Architecture L943–L947](ARCHITECTURE.md#L943-L947)
+  - [ ] 8.1.2 Implement transaction ID and commit sequence — [Architecture L949–L953](ARCHITECTURE.md#L949-L953)
+  - [ ] 8.1.3 Implement transaction-local write set — [Architecture L955–L959](ARCHITECTURE.md#L955-L959)
+  - [ ] 8.1.4 Implement commit validation and participant coordination — [Architecture L961–L965](ARCHITECTURE.md#L961-L965)
+  - [ ] 8.1.5 Implement abort and rollback — [Architecture L967–L971](ARCHITECTURE.md#L967-L971)
+  - [ ] 8.1.6 Implement savepoints — [Architecture L973–L977](ARCHITECTURE.md#L973-L977)
+  - [ ] 8.1.7 Define unknown commit outcome and idempotent resolution — [Architecture L979–L983](ARCHITECTURE.md#L979-L983)
+  - [ ] 8.1.8 Test transaction atomicity and lifecycle — [Architecture L985–L989](ARCHITECTURE.md#L985-L989)
+
+- [ ] 8.2 ACID policy and durability modes — [Architecture L991–L993](ARCHITECTURE.md#L991-L993)
+  - [ ] 8.2.1 Specify atomicity mechanism — [Architecture L995–L999](ARCHITECTURE.md#L995-L999)
+  - [ ] 8.2.2 Specify consistency mechanism — [Architecture L1001–L1005](ARCHITECTURE.md#L1001-L1005)
+  - [ ] 8.2.3 Specify isolation levels and scope — [Architecture L1007–L1011](ARCHITECTURE.md#L1007-L1011)
+  - [ ] 8.2.4 Specify synchronous durability contract — [Architecture L1013–L1017](ARCHITECTURE.md#L1013-L1017)
+  - [ ] 8.2.5 Review optional relaxed durability mode — [Architecture L1019–L1023](ARCHITECTURE.md#L1019-L1023)
+  - [ ] 8.2.6 Implement durability policy validation — [Architecture L1025–L1029](ARCHITECTURE.md#L1025-L1029)
+  - [ ] 8.2.7 Test external acknowledgment boundary — [Architecture L1031–L1035](ARCHITECTURE.md#L1031-L1035)
+
+- [ ] 8.3 Cross-engine transaction contract — [Architecture L1037–L1039](ARCHITECTURE.md#L1037-L1039)
+  - [ ] 8.3.1 Define engine capability handshake — [Architecture L1041–L1045](ARCHITECTURE.md#L1041-L1045)
+  - [ ] 8.3.2 Define transaction participant registration — [Architecture L1047–L1051](ARCHITECTURE.md#L1047-L1051)
+  - [ ] 8.3.3 Reject unsupported combinations early — [Architecture L1053–L1057](ARCHITECTURE.md#L1053-L1057)
+  - [ ] 8.3.4 Design durable coordinator decision — [Architecture L1059–L1063](ARCHITECTURE.md#L1059-L1063)
+  - [ ] 8.3.5 Define participant failure and retry semantics — [Architecture L1065–L1069](ARCHITECTURE.md#L1065-L1069)
+  - [ ] 8.3.6 Publish cross-engine atomicity matrix — [Architecture L1071–L1075](ARCHITECTURE.md#L1071-L1075)
+
+## 9. WAL, recovery and checkpoints
+
+- [ ] 9.1 WAL grammar and durable ordering — [Architecture L1081–L1083](ARCHITECTURE.md#L1081-L1083)
+  - [ ] 9.1.1 Choose and document recovery/buffer policy — [Architecture L1085–L1089](ARCHITECTURE.md#L1085-L1089)
+  - [ ] 9.1.2 Specify WAL segment header and record envelope — [Architecture L1091–L1095](ARCHITECTURE.md#L1091-L1095)
+  - [ ] 9.1.3 Specify LSN and durable prefix — [Architecture L1097–L1101](ARCHITECTURE.md#L1097-L1101)
+  - [ ] 9.1.4 Specify record kinds and transaction framing — [Architecture L1103–L1107](ARCHITECTURE.md#L1103-L1107)
+  - [ ] 9.1.5 Implement WAL append and bounded buffering — [Architecture L1109–L1113](ARCHITECTURE.md#L1109-L1113)
+  - [ ] 9.1.6 Implement write-ahead gate — [Architecture L1115–L1119](ARCHITECTURE.md#L1115-L1119)
+  - [ ] 9.1.7 Implement commit record and acknowledgment — [Architecture L1121–L1125](ARCHITECTURE.md#L1121-L1125)
+  - [ ] 9.1.8 Test WAL ordering independently — [Architecture L1127–L1131](ARCHITECTURE.md#L1127-L1131)
+
+- [ ] 9.2 Recovery state machine and redo — [Architecture L1133–L1135](ARCHITECTURE.md#L1133-L1135)
+  - [ ] 9.2.1 Implement recovery bootstrap and exclusive lock — [Architecture L1137–L1141](ARCHITECTURE.md#L1137-L1141)
+  - [ ] 9.2.2 Implement bounded journal scan — [Architecture L1143–L1147](ARCHITECTURE.md#L1143-L1147)
+  - [ ] 9.2.3 Implement transaction analysis — [Architecture L1149–L1153](ARCHITECTURE.md#L1149-L1153)
+  - [ ] 9.2.4 Implement idempotent redo — [Architecture L1155–L1159](ARCHITECTURE.md#L1155-L1159)
+  - [ ] 9.2.5 Define torn-page repair strategy — [Architecture L1161–L1165](ARCHITECTURE.md#L1161-L1165)
+  - [ ] 9.2.6 Implement incomplete transaction discard — [Architecture L1167–L1171](ARCHITECTURE.md#L1167-L1171)
+  - [ ] 9.2.7 Implement restartable recovery and publication — [Architecture L1173–L1177](ARCHITECTURE.md#L1173-L1177)
+  - [ ] 9.2.8 Test recovery independently — [Architecture L1179–L1183](ARCHITECTURE.md#L1179-L1183)
+
+- [ ] 9.3 Checkpoint, log rotation and reclamation — [Architecture L1185–L1187](ARCHITECTURE.md#L1185-L1187)
+  - [ ] 9.3.1 Define checkpoint record and root dependency — [Architecture L1189–L1193](ARCHITECTURE.md#L1189-L1193)
+  - [ ] 9.3.2 Implement checkpoint scheduling — [Architecture L1195–L1199](ARCHITECTURE.md#L1195-L1199)
+  - [ ] 9.3.3 Implement flush ordering and publication — [Architecture L1201–L1205](ARCHITECTURE.md#L1201-L1205)
+  - [ ] 9.3.4 Implement WAL segment rotation — [Architecture L1207–L1211](ARCHITECTURE.md#L1207-L1211)
+  - [ ] 9.3.5 Implement reclamation horizon — [Architecture L1213–L1217](ARCHITECTURE.md#L1213-L1217)
+  - [ ] 9.3.6 Implement checkpoint interruption recovery — [Architecture L1219–L1223](ARCHITECTURE.md#L1219-L1223)
+  - [ ] 9.3.7 Test checkpoint and rotation faults — [Architecture L1225–L1229](ARCHITECTURE.md#L1225-L1229)
+
+- [ ] 9.4 Group commit, pressure and observability — [Architecture L1231–L1233](ARCHITECTURE.md#L1231-L1233)
+  - [ ] 9.4.1 Implement bounded commit batch queue — [Architecture L1235–L1239](ARCHITECTURE.md#L1235-L1239)
+  - [ ] 9.4.2 Implement shared sync completion — [Architecture L1241–L1245](ARCHITECTURE.md#L1241-L1245)
+  - [ ] 9.4.3 Implement sync failure fan-out — [Architecture L1247–L1251](ARCHITECTURE.md#L1247-L1251)
+  - [ ] 9.4.4 Implement WAL backpressure — [Architecture L1253–L1257](ARCHITECTURE.md#L1253-L1257)
+  - [ ] 9.4.5 Implement WAL metrics — [Architecture L1259–L1263](ARCHITECTURE.md#L1259-L1263)
+  - [ ] 9.4.6 Benchmark durability modes separately — [Architecture L1265–L1269](ARCHITECTURE.md#L1265-L1269)
+
+## 10. MVCC, concurrency and reclamation
+
+- [ ] 10.1 MVCC version representation and visibility — [Architecture L1275–L1277](ARCHITECTURE.md#L1275-L1277)
+  - [ ] 10.1.1 Define version metadata and committed sequence — [Architecture L1279–L1283](ARCHITECTURE.md#L1279-L1283)
+  - [ ] 10.1.2 Define snapshot creation and lifetime — [Architecture L1285–L1289](ARCHITECTURE.md#L1285-L1289)
+  - [ ] 10.1.3 Implement visibility predicate — [Architecture L1291–L1295](ARCHITECTURE.md#L1291-L1295)
+  - [ ] 10.1.4 Implement version chain traversal — [Architecture L1297–L1301](ARCHITECTURE.md#L1297-L1301)
+  - [ ] 10.1.5 Implement index-visible version lookup — [Architecture L1303–L1307](ARCHITECTURE.md#L1303-L1307)
+  - [ ] 10.1.6 Implement snapshot-safe schema binding — [Architecture L1309–L1313](ARCHITECTURE.md#L1309-L1313)
+  - [ ] 10.1.7 Test visibility schedule oracle — [Architecture L1315–L1319](ARCHITECTURE.md#L1315-L1319)
+
+- [ ] 10.2 Isolation and concurrency control — [Architecture L1321–L1323](ARCHITECTURE.md#L1321-L1323)
+  - [ ] 10.2.1 Specify READ COMMITTED semantics — [Architecture L1325–L1329](ARCHITECTURE.md#L1325-L1329)
+  - [ ] 10.2.2 Specify SNAPSHOT ISOLATION semantics — [Architecture L1331–L1335](ARCHITECTURE.md#L1331-L1335)
+  - [ ] 10.2.3 Specify SERIALIZABLE candidate mechanism — [Architecture L1337–L1341](ARCHITECTURE.md#L1337-L1341)
+  - [ ] 10.2.4 Implement transaction lock manager — [Architecture L1343–L1347](ARCHITECTURE.md#L1343-L1347)
+  - [ ] 10.2.5 Implement deadlock detection and victim handling — [Architecture L1349–L1353](ARCHITECTURE.md#L1349-L1353)
+  - [ ] 10.2.6 Implement page/index latches and ordering — [Architecture L1355–L1359](ARCHITECTURE.md#L1355-L1359)
+  - [ ] 10.2.7 Implement conflict validation and retry protocol — [Architecture L1361–L1365](ARCHITECTURE.md#L1361-L1365)
+  - [ ] 10.2.8 Test anomaly schedules — [Architecture L1367–L1371](ARCHITECTURE.md#L1367-L1371)
+
+- [ ] 10.3 Version reclamation and vacuum horizon — [Architecture L1373–L1375](ARCHITECTURE.md#L1373-L1375)
+  - [ ] 10.3.1 Implement pin registry and oldest visible sequence — [Architecture L1377–L1381](ARCHITECTURE.md#L1377-L1381)
+  - [ ] 10.3.2 Implement obsolete version detection — [Architecture L1383–L1387](ARCHITECTURE.md#L1383-L1387)
+  - [ ] 10.3.3 Implement index tombstone/version cleanup — [Architecture L1389–L1393](ARCHITECTURE.md#L1389-L1393)
+  - [ ] 10.3.4 Implement free-space retirement handoff — [Architecture L1395–L1399](ARCHITECTURE.md#L1395-L1399)
+  - [ ] 10.3.5 Implement bounded vacuum batches — [Architecture L1401–L1405](ARCHITECTURE.md#L1401-L1405)
+  - [ ] 10.3.6 Test long readers and vacuum races — [Architecture L1407–L1411](ARCHITECTURE.md#L1407-L1411)
+
+## 11. Index engine
+
+- [ ] 11.1 Index key semantics and comparator — [Architecture L1417–L1419](ARCHITECTURE.md#L1417-L1419)
+  - [ ] 11.1.1 Define key encoding and logical comparator — [Architecture L1421–L1425](ARCHITECTURE.md#L1421-L1425)
+  - [ ] 11.1.2 Define NULL/MISSING and nullable unique policy — [Architecture L1427–L1431](ARCHITECTURE.md#L1427-L1431)
+  - [ ] 11.1.3 Define nested path and multivalue key extraction — [Architecture L1433–L1437](ARCHITECTURE.md#L1433-L1437)
+  - [ ] 11.1.4 Define comparator versioning and rebuild requirement — [Architecture L1439–L1443](ARCHITECTURE.md#L1439-L1443)
+  - [ ] 11.1.5 Implement key hash and collision verification — [Architecture L1445–L1449](ARCHITECTURE.md#L1445-L1449)
+  - [ ] 11.1.6 Implement independent comparator property tests — [Architecture L1451–L1455](ARCHITECTURE.md#L1451-L1455)
+
+- [ ] 11.2 B+ tree index candidate — [Architecture L1457–L1459](ARCHITECTURE.md#L1457-L1459)
+  - [ ] 11.2.1 Specify node grammar and invariants — [Architecture L1461–L1465](ARCHITECTURE.md#L1461-L1465)
+  - [ ] 11.2.2 Implement search and range cursor — [Architecture L1467–L1471](ARCHITECTURE.md#L1467-L1471)
+  - [ ] 11.2.3 Implement insertion and split — [Architecture L1473–L1477](ARCHITECTURE.md#L1473-L1477)
+  - [ ] 11.2.4 Implement deletion and merge/redistribution — [Architecture L1479–L1483](ARCHITECTURE.md#L1479-L1483)
+  - [ ] 11.2.5 Implement large/composite key handling — [Architecture L1485–L1489](ARCHITECTURE.md#L1485-L1489)
+  - [ ] 11.2.6 Implement concurrent latch protocol — [Architecture L1491–L1495](ARCHITECTURE.md#L1491-L1495)
+  - [ ] 11.2.7 Implement index verification and rebuild — [Architecture L1497–L1501](ARCHITECTURE.md#L1497-L1501)
+  - [ ] 11.2.8 Test tree model and crash boundaries — [Architecture L1503–L1507](ARCHITECTURE.md#L1503-L1507)
+
+- [ ] 11.3 Hash and alternate indexes — [Architecture L1509–L1511](ARCHITECTURE.md#L1509-L1511)
+  - [ ] 11.3.1 Define hash bucket/directory grammar — [Architecture L1513–L1517](ARCHITECTURE.md#L1513-L1517)
+  - [ ] 11.3.2 Implement hash lookup and collision resolution — [Architecture L1519–L1523](ARCHITECTURE.md#L1519-L1523)
+  - [ ] 11.3.3 Implement hash growth/rehash — [Architecture L1525–L1529](ARCHITECTURE.md#L1525-L1529)
+  - [ ] 11.3.4 Define bitmap index semantics — [Architecture L1531–L1535](ARCHITECTURE.md#L1531-L1535)
+  - [ ] 11.3.5 Define full-text index extension boundary — [Architecture L1537–L1541](ARCHITECTURE.md#L1537-L1541)
+  - [ ] 11.3.6 Define index type capability and optimizer admission — [Architecture L1543–L1547](ARCHITECTURE.md#L1543-L1547)
+  - [ ] 11.3.7 Test alternate index oracle — [Architecture L1549–L1553](ARCHITECTURE.md#L1549-L1553)
+
+- [ ] 11.4 Index maintenance and online build — [Architecture L1555–L1557](ARCHITECTURE.md#L1555-L1557)
+  - [ ] 11.4.1 Implement index delta extraction — [Architecture L1559–L1563](ARCHITECTURE.md#L1559-L1563)
+  - [ ] 11.4.2 Implement uniqueness and constraint checking — [Architecture L1565–L1569](ARCHITECTURE.md#L1565-L1569)
+  - [ ] 11.4.3 Implement atomic row/index mutation — [Architecture L1571–L1575](ARCHITECTURE.md#L1571-L1575)
+  - [ ] 11.4.4 Implement offline index build — [Architecture L1577–L1581](ARCHITECTURE.md#L1577-L1581)
+  - [ ] 11.4.5 Design online index build — [Architecture L1583–L1587](ARCHITECTURE.md#L1583-L1587)
+  - [ ] 11.4.6 Implement index drop/reindex lifecycle — [Architecture L1589–L1593](ARCHITECTURE.md#L1589-L1593)
+  - [ ] 11.4.7 Test index mutation and build faults — [Architecture L1595–L1599](ARCHITECTURE.md#L1595-L1599)
+
+## 12. Constraints, DDL and schema evolution
+
+- [ ] 12.1 Constraint engine — [Architecture L1605–L1607](ARCHITECTURE.md#L1605-L1607)
+  - [ ] 12.1.1 Implement primary key rules — [Architecture L1609–L1613](ARCHITECTURE.md#L1609-L1613)
+  - [ ] 12.1.2 Implement UNIQUE policy — [Architecture L1615–L1619](ARCHITECTURE.md#L1615-L1619)
+  - [ ] 12.1.3 Implement NOT NULL and required field rules — [Architecture L1621–L1625](ARCHITECTURE.md#L1621-L1625)
+  - [ ] 12.1.4 Implement CHECK expression contract — [Architecture L1627–L1631](ARCHITECTURE.md#L1627-L1631)
+  - [ ] 12.1.5 Implement FOREIGN KEY constraints — [Architecture L1633–L1637](ARCHITECTURE.md#L1633-L1637)
+  - [ ] 12.1.6 Implement DEFAULT and generated value policy — [Architecture L1639–L1643](ARCHITECTURE.md#L1639-L1643)
+  - [ ] 12.1.7 Test constraint interactions — [Architecture L1645–L1649](ARCHITECTURE.md#L1645-L1649)
+
+- [ ] 12.2 DDL and schema evolution — [Architecture L1651–L1653](ARCHITECTURE.md#L1651-L1653)
+  - [ ] 12.2.1 Implement CREATE/ALTER/DROP/RENAME lifecycle — [Architecture L1655–L1659](ARCHITECTURE.md#L1655-L1659)
+  - [ ] 12.2.2 Implement add/remove/rename field rules — [Architecture L1661–L1665](ARCHITECTURE.md#L1661-L1665)
+  - [ ] 12.2.3 Implement constraint evolution — [Architecture L1667–L1671](ARCHITECTURE.md#L1667-L1671)
+  - [ ] 12.2.4 Implement logical type change — [Architecture L1673–L1677](ARCHITECTURE.md#L1673-L1677)
+  - [ ] 12.2.5 Implement physical width/encoding/profile change — [Architecture L1679–L1683](ARCHITECTURE.md#L1679-L1683)
+  - [ ] 12.2.6 Design online migration protocol — [Architecture L1685–L1689](ARCHITECTURE.md#L1685-L1689)
+  - [ ] 12.2.7 Implement migration recovery and cleanup — [Architecture L1691–L1695](ARCHITECTURE.md#L1691-L1695)
+  - [ ] 12.2.8 Test DDL schedules and migration — [Architecture L1697–L1701](ARCHITECTURE.md#L1697-L1701)
+
+## 13. Query language, binder and logical plan
+
+- [ ] 13.1 Query language grammar and AST — [Architecture L1707–L1709](ARCHITECTURE.md#L1707-L1709)
+  - [ ] 13.1.1 Specify lexical tokens and encoding — [Architecture L1711–L1715](ARCHITECTURE.md#L1711-L1715)
+  - [ ] 13.1.2 Specify statement grammar — [Architecture L1717–L1721](ARCHITECTURE.md#L1717-L1721)
+  - [ ] 13.1.3 Specify expression grammar and precedence — [Architecture L1723–L1727](ARCHITECTURE.md#L1723-L1727)
+  - [ ] 13.1.4 Implement lexer and bounded parser — [Architecture L1729–L1733](ARCHITECTURE.md#L1729-L1733)
+  - [ ] 13.1.5 Implement typed AST and source spans — [Architecture L1735–L1739](ARCHITECTURE.md#L1735-L1739)
+  - [ ] 13.1.6 Implement parser diagnostics and recovery — [Architecture L1741–L1745](ARCHITECTURE.md#L1741-L1745)
+  - [ ] 13.1.7 Test grammar fixtures and fuzzing — [Architecture L1747–L1751](ARCHITECTURE.md#L1747-L1751)
+
+- [ ] 13.2 Binder, type checker and prepared statements — [Architecture L1753–L1755](ARCHITECTURE.md#L1753-L1755)
+  - [ ] 13.2.1 Implement namespace/table/column binding — [Architecture L1757–L1761](ARCHITECTURE.md#L1757-L1761)
+  - [ ] 13.2.2 Implement nested path and collection binding — [Architecture L1763–L1767](ARCHITECTURE.md#L1763-L1767)
+  - [ ] 13.2.3 Implement parameter inference and validation — [Architecture L1769–L1773](ARCHITECTURE.md#L1769-L1773)
+  - [ ] 13.2.4 Implement expression type checker — [Architecture L1775–L1779](ARCHITECTURE.md#L1775-L1779)
+  - [ ] 13.2.5 Implement function resolution and volatility metadata — [Architecture L1781–L1785](ARCHITECTURE.md#L1781-L1785)
+  - [ ] 13.2.6 Implement prepared statement lifecycle — [Architecture L1787–L1791](ARCHITECTURE.md#L1787-L1791)
+  - [ ] 13.2.7 Test binding and schema changes — [Architecture L1793–L1797](ARCHITECTURE.md#L1793-L1797)
+
+- [ ] 13.3 Logical plan and relational semantics — [Architecture L1799–L1801](ARCHITECTURE.md#L1799-L1801)
+  - [ ] 13.3.1 Define logical operators and schemas — [Architecture L1803–L1807](ARCHITECTURE.md#L1803-L1807)
+  - [ ] 13.3.2 Implement expression lowering — [Architecture L1809–L1813](ARCHITECTURE.md#L1809-L1813)
+  - [ ] 13.3.3 Implement join semantics — [Architecture L1815–L1819](ARCHITECTURE.md#L1815-L1819)
+  - [ ] 13.3.4 Implement grouping and aggregate semantics — [Architecture L1821–L1825](ARCHITECTURE.md#L1821-L1825)
+  - [ ] 13.3.5 Implement ORDER BY/LIMIT/OFFSET semantics — [Architecture L1827–L1831](ARCHITECTURE.md#L1827-L1831)
+  - [ ] 13.3.6 Implement subquery/correlation boundaries — [Architecture L1833–L1837](ARCHITECTURE.md#L1833-L1837)
+  - [ ] 13.3.7 Test logical plan against reference evaluator — [Architecture L1839–L1843](ARCHITECTURE.md#L1839-L1843)
+
+## 14. Optimizer, statistics and physical planning
+
+- [ ] 14.1 Optimizer rewrite correctness — [Architecture L1849–L1851](ARCHITECTURE.md#L1849-L1851)
+  - [ ] 14.1.1 Implement predicate pushdown — [Architecture L1853–L1857](ARCHITECTURE.md#L1853-L1857)
+  - [ ] 14.1.2 Implement projection pruning — [Architecture L1859–L1863](ARCHITECTURE.md#L1859-L1863)
+  - [ ] 14.1.3 Implement constant folding — [Architecture L1865–L1869](ARCHITECTURE.md#L1865-L1869)
+  - [ ] 14.1.4 Implement index selection and residual predicates — [Architecture L1871–L1875](ARCHITECTURE.md#L1871-L1875)
+  - [ ] 14.1.5 Implement partition/zone-map pruning — [Architecture L1877–L1881](ARCHITECTURE.md#L1877-L1881)
+  - [ ] 14.1.6 Implement join ordering and safe rewrites — [Architecture L1883–L1887](ARCHITECTURE.md#L1883-L1887)
+  - [ ] 14.1.7 Test each rewrite equivalence — [Architecture L1889–L1893](ARCHITECTURE.md#L1889-L1893)
+
+- [ ] 14.2 Statistics, cost model and plan cache — [Architecture L1895–L1897](ARCHITECTURE.md#L1895-L1897)
+  - [ ] 14.2.1 Implement table/column statistics — [Architecture L1899–L1903](ARCHITECTURE.md#L1899-L1903)
+  - [ ] 14.2.2 Implement sampling and histogram policy — [Architecture L1905–L1909](ARCHITECTURE.md#L1905-L1909)
+  - [ ] 14.2.3 Implement cardinality estimates — [Architecture L1911–L1915](ARCHITECTURE.md#L1911-L1915)
+  - [ ] 14.2.4 Implement cost model — [Architecture L1917–L1921](ARCHITECTURE.md#L1917-L1921)
+  - [ ] 14.2.5 Implement plan enumeration and budget — [Architecture L1923–L1927](ARCHITECTURE.md#L1923-L1927)
+  - [ ] 14.2.6 Implement plan cache keys and invalidation — [Architecture L1929–L1933](ARCHITECTURE.md#L1929-L1933)
+  - [ ] 14.2.7 Implement EXPLAIN and EXPLAIN ANALYZE boundary — [Architecture L1935–L1939](ARCHITECTURE.md#L1935-L1939)
+  - [ ] 14.2.8 Test planner robustness — [Architecture L1941–L1945](ARCHITECTURE.md#L1941-L1945)
+
+## 15. Query execution and typed kernels
+
+- [ ] 15.1 Execution framework and bounded batches — [Architecture L1951–L1953](ARCHITECTURE.md#L1951-L1953)
+  - [ ] 15.1.1 Define operator interface and lifecycle — [Architecture L1955–L1959](ARCHITECTURE.md#L1955-L1959)
+  - [ ] 15.1.2 Implement bounded record batch and selection vector — [Architecture L1961–L1965](ARCHITECTURE.md#L1961-L1965)
+  - [ ] 15.1.3 Implement sequential and index scans — [Architecture L1967–L1971](ARCHITECTURE.md#L1967-L1971)
+  - [ ] 15.1.4 Implement filter and projection — [Architecture L1973–L1977](ARCHITECTURE.md#L1973-L1977)
+  - [ ] 15.1.5 Implement limit/offset and streaming output — [Architecture L1979–L1983](ARCHITECTURE.md#L1979-L1983)
+  - [ ] 15.1.6 Implement execution memory reservation — [Architecture L1985–L1989](ARCHITECTURE.md#L1985-L1989)
+  - [ ] 15.1.7 Implement operator metrics — [Architecture L1991–L1995](ARCHITECTURE.md#L1991-L1995)
+  - [ ] 15.1.8 Test execution lifecycle — [Architecture L1997–L2001](ARCHITECTURE.md#L1997-L2001)
+
+- [ ] 15.2 Join, aggregation and sorting operators — [Architecture L2003–L2005](ARCHITECTURE.md#L2003-L2005)
+  - [ ] 15.2.1 Implement nested-loop join reference operator — [Architecture L2007–L2011](ARCHITECTURE.md#L2007-L2011)
+  - [ ] 15.2.2 Implement hash join — [Architecture L2013–L2017](ARCHITECTURE.md#L2013-L2017)
+  - [ ] 15.2.3 Implement merge join — [Architecture L2019–L2023](ARCHITECTURE.md#L2019-L2023)
+  - [ ] 15.2.4 Implement hash aggregation — [Architecture L2025–L2029](ARCHITECTURE.md#L2025-L2029)
+  - [ ] 15.2.5 Implement sort aggregation — [Architecture L2031–L2035](ARCHITECTURE.md#L2031-L2035)
+  - [ ] 15.2.6 Implement external sort — [Architecture L2037–L2041](ARCHITECTURE.md#L2037-L2041)
+  - [ ] 15.2.7 Implement top-K optimization — [Architecture L2043–L2047](ARCHITECTURE.md#L2043-L2047)
+  - [ ] 15.2.8 Test operator differential results — [Architecture L2049–L2053](ARCHITECTURE.md#L2049-L2053)
+
+- [ ] 15.3 Expression execution and DDM-specific functions — [Architecture L2055–L2057](ARCHITECTURE.md#L2055-L2057)
+  - [ ] 15.3.1 Implement exact numeric kernels — [Architecture L2059–L2063](ARCHITECTURE.md#L2059-L2063)
+  - [ ] 15.3.2 Implement comparison and boolean kernels — [Architecture L2065–L2069](ARCHITECTURE.md#L2065-L2069)
+  - [ ] 15.3.3 Implement string/bytes/nested kernels — [Architecture L2071–L2075](ARCHITECTURE.md#L2071-L2075)
+  - [ ] 15.3.4 Implement decimal/temporal kernels — [Architecture L2077–L2081](ARCHITECTURE.md#L2077-L2081)
+  - [ ] 15.3.5 Implement optional COLOR/UUID/GRADIENT built-ins — [Architecture L2083–L2087](ARCHITECTURE.md#L2083-L2087)
+  - [ ] 15.3.6 Implement function execution boundary — [Architecture L2089–L2093](ARCHITECTURE.md#L2089-L2093)
+  - [ ] 15.3.7 Test scalar/vector and native/big fallback — [Architecture L2095–L2099](ARCHITECTURE.md#L2095-L2099)
+
+## 16. Physical storage engines and hybrid storage
+
+- [ ] 16.1 Row engine — baseline OLTP — [Architecture L2105–L2107](ARCHITECTURE.md#L2105-L2107)
+  - [ ] 16.1.1 Define row engine capability contract — [Architecture L2109–L2113](ARCHITECTURE.md#L2109-L2113)
+  - [ ] 16.1.2 Implement engine open/create and root management — [Architecture L2115–L2119](ARCHITECTURE.md#L2115-L2119)
+  - [ ] 16.1.3 Implement point lookup and full scan — [Architecture L2121–L2125](ARCHITECTURE.md#L2121-L2125)
+  - [ ] 16.1.4 Implement insert/update/delete integration — [Architecture L2127–L2131](ARCHITECTURE.md#L2127-L2131)
+  - [ ] 16.1.5 Implement batch and range operations — [Architecture L2133–L2137](ARCHITECTURE.md#L2133-L2137)
+  - [ ] 16.1.6 Verify row milestone end-to-end — [Architecture L2139–L2143](ARCHITECTURE.md#L2139-L2143)
+
+- [ ] 16.2 Columnar engine — OLAP — [Architecture L2145–L2147](ARCHITECTURE.md#L2145-L2147)
+  - [ ] 16.2.1 Define row-group and column directory grammar — [Architecture L2149–L2153](ARCHITECTURE.md#L2149-L2153)
+  - [ ] 16.2.2 Implement fixed/variable column buffers — [Architecture L2155–L2159](ARCHITECTURE.md#L2155-L2159)
+  - [ ] 16.2.3 Implement dictionary/adaptive encodings — [Architecture L2161–L2165](ARCHITECTURE.md#L2161-L2165)
+  - [ ] 16.2.4 Implement projection and predicate pushdown — [Architecture L2167–L2171](ARCHITECTURE.md#L2167-L2171)
+  - [ ] 16.2.5 Implement delta updates and delete visibility — [Architecture L2173–L2177](ARCHITECTURE.md#L2173-L2177)
+  - [ ] 16.2.6 Implement row-group compaction — [Architecture L2179–L2183](ARCHITECTURE.md#L2179-L2183)
+  - [ ] 16.2.7 Implement vectorized aggregates and batch bridge — [Architecture L2185–L2189](ARCHITECTURE.md#L2185-L2189)
+  - [ ] 16.2.8 Verify columnar equivalence and performance — [Architecture L2191–L2195](ARCHITECTURE.md#L2191-L2195)
+
+- [ ] 16.3 Key-value engine — [Architecture L2197–L2199](ARCHITECTURE.md#L2197-L2199)
+  - [ ] 16.3.1 Define key/value record and namespace grammar — [Architecture L2201–L2205](ARCHITECTURE.md#L2201-L2205)
+  - [ ] 16.3.2 Implement put/get/delete and conditional update — [Architecture L2207–L2211](ARCHITECTURE.md#L2207-L2211)
+  - [ ] 16.3.3 Implement hash or ordered index access — [Architecture L2213–L2217](ARCHITECTURE.md#L2213-L2217)
+  - [ ] 16.3.4 Implement TTL/expiration candidate policy — [Architecture L2219–L2223](ARCHITECTURE.md#L2219-L2223)
+  - [ ] 16.3.5 Implement large value and streaming path — [Architecture L2225–L2229](ARCHITECTURE.md#L2225-L2229)
+  - [ ] 16.3.6 Verify KV model and recovery — [Architecture L2231–L2235](ARCHITECTURE.md#L2231-L2235)
+
+- [ ] 16.4 LSM engine — write-heavy workloads — [Architecture L2237–L2239](ARCHITECTURE.md#L2237-L2239)
+  - [ ] 16.4.1 Define memtable and WAL relationship — [Architecture L2241–L2245](ARCHITECTURE.md#L2241-L2245)
+  - [ ] 16.4.2 Define immutable sorted run grammar — [Architecture L2247–L2251](ARCHITECTURE.md#L2247-L2251)
+  - [ ] 16.4.3 Implement memtable lookup and range merge — [Architecture L2253–L2257](ARCHITECTURE.md#L2253-L2257)
+  - [ ] 16.4.4 Implement flush and manifest publication — [Architecture L2259–L2263](ARCHITECTURE.md#L2259-L2263)
+  - [ ] 16.4.5 Implement Bloom filter as accelerator — [Architecture L2265–L2269](ARCHITECTURE.md#L2265-L2269)
+  - [ ] 16.4.6 Implement leveled/tiered compaction candidate — [Architecture L2271–L2275](ARCHITECTURE.md#L2271-L2275)
+  - [ ] 16.4.7 Implement bounded compaction scheduling — [Architecture L2277–L2281](ARCHITECTURE.md#L2277-L2281)
+  - [ ] 16.4.8 Verify LSM correctness and amplification — [Architecture L2283–L2287](ARCHITECTURE.md#L2283-L2287)
+
+- [ ] 16.5 Graph engine — [Architecture L2289–L2291](ARCHITECTURE.md#L2289-L2291)
+  - [ ] 16.5.1 Define vertex/edge identity and property grammar — [Architecture L2293–L2297](ARCHITECTURE.md#L2293-L2297)
+  - [ ] 16.5.2 Implement vertex and edge CRUD — [Architecture L2299–L2303](ARCHITECTURE.md#L2299-L2303)
+  - [ ] 16.5.3 Implement bounded adjacency lookup — [Architecture L2305–L2309](ARCHITECTURE.md#L2305-L2309)
+  - [ ] 16.5.4 Implement traversal operators — [Architecture L2311–L2315](ARCHITECTURE.md#L2311-L2315)
+  - [ ] 16.5.5 Implement path query integration — [Architecture L2317–L2321](ARCHITECTURE.md#L2317-L2321)
+  - [ ] 16.5.6 Verify graph oracle and recovery — [Architecture L2323–L2327](ARCHITECTURE.md#L2323-L2327)
+
+- [ ] 16.6 Time-series engine — [Architecture L2329–L2331](ARCHITECTURE.md#L2329-L2331)
+  - [ ] 16.6.1 Define sample/series/partition grammar — [Architecture L2333–L2337](ARCHITECTURE.md#L2333-L2337)
+  - [ ] 16.6.2 Implement append and out-of-order ingestion — [Architecture L2339–L2343](ARCHITECTURE.md#L2339-L2343)
+  - [ ] 16.6.3 Implement range and window scan — [Architecture L2345–L2349](ARCHITECTURE.md#L2345-L2349)
+  - [ ] 16.6.4 Implement delta/restart and compression — [Architecture L2351–L2355](ARCHITECTURE.md#L2351-L2355)
+  - [ ] 16.6.5 Implement retention and compaction — [Architecture L2357–L2361](ARCHITECTURE.md#L2357-L2361)
+  - [ ] 16.6.6 Implement time aggregates and downsampling — [Architecture L2363–L2367](ARCHITECTURE.md#L2363-L2367)
+  - [ ] 16.6.7 Verify time-series reference oracle — [Architecture L2369–L2373](ARCHITECTURE.md#L2369-L2373)
+
+- [ ] 16.7 Event, sparse and tensor engines — [Architecture L2375–L2377](ARCHITECTURE.md#L2375-L2377)
+  - [ ] 16.7.1 Define EventDDM database operations — [Architecture L2379–L2383](ARCHITECTURE.md#L2379-L2383)
+  - [ ] 16.7.2 Implement bounded event range and replay — [Architecture L2385–L2389](ARCHITECTURE.md#L2385-L2389)
+  - [ ] 16.7.3 Define SparseDDM shape/default and coordinate policy — [Architecture L2391–L2395](ARCHITECTURE.md#L2391-L2395)
+  - [ ] 16.7.4 Implement sparse point/range and dense-equivalence oracle — [Architecture L2397–L2401](ARCHITECTURE.md#L2397-L2401)
+  - [ ] 16.7.5 Define TensorDDM shape/stride/tile admission — [Architecture L2403–L2407](ARCHITECTURE.md#L2403-L2407)
+  - [ ] 16.7.6 Implement tensor slicing/projection candidate — [Architecture L2409–L2413](ARCHITECTURE.md#L2409-L2413)
+  - [ ] 16.7.7 Verify each engine separately — [Architecture L2415–L2419](ARCHITECTURE.md#L2415-L2419)
+
+- [ ] 16.8 Hybrid engine coordinator and migration — [Architecture L2421–L2423](ARCHITECTURE.md#L2421-L2423)
+  - [ ] 16.8.1 Implement common engine registry and factory — [Architecture L2425–L2429](ARCHITECTURE.md#L2425-L2429)
+  - [ ] 16.8.2 Implement snapshot-bound multi-engine reads — [Architecture L2431–L2435](ARCHITECTURE.md#L2431-L2435)
+  - [ ] 16.8.3 Implement hybrid plan selection — [Architecture L2437–L2441](ARCHITECTURE.md#L2437-L2441)
+  - [ ] 16.8.4 Implement engine migration staging — [Architecture L2443–L2447](ARCHITECTURE.md#L2443-L2447)
+  - [ ] 16.8.5 Implement hybrid write gate and eventual coordinator — [Architecture L2449–L2453](ARCHITECTURE.md#L2449-L2453)
+  - [ ] 16.8.6 Verify cross-engine workload matrix — [Architecture L2455–L2459](ARCHITECTURE.md#L2455-L2459)
+
+## 17. Maintenance, backup and restore
+
+- [ ] 17.1 Maintenance scheduling and safety — [Architecture L2465–L2467](ARCHITECTURE.md#L2465-L2467)
+  - [ ] 17.1.1 Define maintenance job state and cancellation — [Architecture L2469–L2473](ARCHITECTURE.md#L2469-L2473)
+  - [ ] 17.1.2 Implement CHECKPOINT command — [Architecture L2475–L2479](ARCHITECTURE.md#L2475-L2479)
+  - [ ] 17.1.3 Implement VACUUM command — [Architecture L2481–L2485](ARCHITECTURE.md#L2481-L2485)
+  - [ ] 17.1.4 Implement COMPACT command — [Architecture L2487–L2491](ARCHITECTURE.md#L2487-L2491)
+  - [ ] 17.1.5 Implement REINDEX and ANALYZE commands — [Architecture L2493–L2497](ARCHITECTURE.md#L2493-L2497)
+  - [ ] 17.1.6 Implement VERIFY command — [Architecture L2499–L2503](ARCHITECTURE.md#L2499-L2503)
+  - [ ] 17.1.7 Test maintenance under concurrent reads and faults — [Architecture L2505–L2509](ARCHITECTURE.md#L2505-L2509)
+
+- [ ] 17.2 Backup, restore and incremental snapshots — [Architecture L2511–L2513](ARCHITECTURE.md#L2511-L2513)
+  - [ ] 17.2.1 Define backup manifest and identity — [Architecture L2515–L2519](ARCHITECTURE.md#L2515-L2519)
+  - [ ] 17.2.2 Implement full consistent backup — [Architecture L2521–L2525](ARCHITECTURE.md#L2521-L2525)
+  - [ ] 17.2.3 Implement incremental backup candidate — [Architecture L2527–L2531](ARCHITECTURE.md#L2527-L2531)
+  - [ ] 17.2.4 Implement restore into fresh destination — [Architecture L2533–L2537](ARCHITECTURE.md#L2533-L2537)
+  - [ ] 17.2.5 Implement recovery and index consistency after restore — [Architecture L2539–L2543](ARCHITECTURE.md#L2539-L2543)
+  - [ ] 17.2.6 Implement backup cancellation and retention — [Architecture L2545–L2549](ARCHITECTURE.md#L2545-L2549)
+  - [ ] 17.2.7 Test backup/restore interruption — [Architecture L2551–L2555](ARCHITECTURE.md#L2551-L2555)
+
+## 18. Security, integrity and trust
+
+- [ ] 18.1 Security, permissions and trust boundary — [Architecture L2561–L2563](ARCHITECTURE.md#L2561-L2563)
+  - [ ] 18.1.1 Define threat model and trust boundary — [Architecture L2565–L2569](ARCHITECTURE.md#L2565-L2569)
+  - [ ] 18.1.2 Implement bounded parser/record/page validation — [Architecture L2571–L2575](ARCHITECTURE.md#L2571-L2575)
+  - [ ] 18.1.3 Implement permission model candidate — [Architecture L2577–L2581](ARCHITECTURE.md#L2577-L2581)
+  - [ ] 18.1.4 Implement parameterized query and safe identifiers — [Architecture L2583–L2587](ARCHITECTURE.md#L2583-L2587)
+  - [ ] 18.1.5 Implement explicit runtime capabilities — [Architecture L2589–L2593](ARCHITECTURE.md#L2589-L2593)
+  - [ ] 18.1.6 Implement secure diagnostics and logging — [Architecture L2595–L2599](ARCHITECTURE.md#L2595-L2599)
+  - [ ] 18.1.7 Verify adversarial cases — [Architecture L2601–L2605](ARCHITECTURE.md#L2601-L2605)
+
+- [ ] 18.2 Encryption, integrity and key management — [Architecture L2607–L2609](ARCHITECTURE.md#L2607-L2609)
+  - [ ] 18.2.1 Define encryption scope and threat assumptions — [Architecture L2611–L2615](ARCHITECTURE.md#L2611-L2615)
+  - [ ] 18.2.2 Define key identity and provider boundary — [Architecture L2617–L2621](ARCHITECTURE.md#L2617-L2621)
+  - [ ] 18.2.3 Define nonce/AAD binding and replay policy — [Architecture L2623–L2627](ARCHITECTURE.md#L2623-L2627)
+  - [ ] 18.2.4 Implement auth-before-use and bounded decode — [Architecture L2629–L2633](ARCHITECTURE.md#L2629-L2633)
+  - [ ] 18.2.5 Design key rotation and re-encryption lifecycle — [Architecture L2635–L2639](ARCHITECTURE.md#L2635-L2639)
+  - [ ] 18.2.6 Test crypto/provider matrix — [Architecture L2641–L2645](ARCHITECTURE.md#L2641-L2645)
+
+## 19. Public API, CLI and observability
+
+- [ ] 19.1 Public embedded API, sessions and handles — [Architecture L2651–L2653](ARCHITECTURE.md#L2651-L2653)
+  - [ ] 19.1.1 Define database open/create/options/result API — [Architecture L2655–L2659](ARCHITECTURE.md#L2655-L2659)
+  - [ ] 19.1.2 Define session and transaction ownership — [Architecture L2661–L2665](ARCHITECTURE.md#L2661-L2665)
+  - [ ] 19.1.3 Define typed statement and parameter API — [Architecture L2667–L2671](ARCHITECTURE.md#L2667-L2671)
+  - [ ] 19.1.4 Define streaming cursor and batch result API — [Architecture L2673–L2677](ARCHITECTURE.md#L2673-L2677)
+  - [ ] 19.1.5 Define metadata and maintenance API — [Architecture L2679–L2683](ARCHITECTURE.md#L2679-L2683)
+  - [ ] 19.1.6 Define optional C ABI/bindings boundary — [Architecture L2685–L2689](ARCHITECTURE.md#L2685-L2689)
+  - [ ] 19.1.7 Test public API lifecycle — [Architecture L2691–L2695](ARCHITECTURE.md#L2691-L2695)
+
+- [ ] 19.2 CLI and observability — [Architecture L2697–L2699](ARCHITECTURE.md#L2697-L2699)
+  - [ ] 19.2.1 Implement CLI database lifecycle — [Architecture L2701–L2705](ARCHITECTURE.md#L2701-L2705)
+  - [ ] 19.2.2 Implement query shell and script execution — [Architecture L2707–L2711](ARCHITECTURE.md#L2707-L2711)
+  - [ ] 19.2.3 Implement maintenance CLI — [Architecture L2713–L2717](ARCHITECTURE.md#L2713-L2717)
+  - [ ] 19.2.4 Implement structured output and diagnostics — [Architecture L2719–L2723](ARCHITECTURE.md#L2719-L2723)
+  - [ ] 19.2.5 Implement metrics and tracing — [Architecture L2725–L2729](ARCHITECTURE.md#L2725-L2729)
+  - [ ] 19.2.6 Implement configuration documentation — [Architecture L2731–L2735](ARCHITECTURE.md#L2731-L2735)
+  - [ ] 19.2.7 Test CLI and package smoke — [Architecture L2737–L2741](ARCHITECTURE.md#L2737-L2741)
+
+## 20. Memory, IO and performance
+
+- [ ] 20.1 Memory governance and performance — [Architecture L2747–L2749](ARCHITECTURE.md#L2747-L2749)
+  - [ ] 20.1.1 Define global and per-query budget model — [Architecture L2751–L2755](ARCHITECTURE.md#L2751-L2755)
+  - [ ] 20.1.2 Implement spill manager — [Architecture L2757–L2761](ARCHITECTURE.md#L2757-L2761)
+  - [ ] 20.1.3 Implement exact packed data batches — [Architecture L2763–L2767](ARCHITECTURE.md#L2763-L2767)
+  - [ ] 20.1.4 Implement IO and concurrency scheduling — [Architecture L2769–L2773](ARCHITECTURE.md#L2769-L2773)
+  - [ ] 20.1.5 Implement workload-aware cache partition — [Architecture L2775–L2779](ARCHITECTURE.md#L2775-L2779)
+  - [ ] 20.1.6 Implement memory pressure recovery — [Architecture L2781–L2785](ARCHITECTURE.md#L2781-L2785)
+  - [ ] 20.1.7 Verify bounded memory with oversized datasets — [Architecture L2787–L2791](ARCHITECTURE.md#L2787-L2791)
+
+- [ ] 20.2 Performance benchmark protocol — [Architecture L2793–L2795](ARCHITECTURE.md#L2793-L2795)
+  - [ ] 20.2.1 Define benchmark dataset and seeds — [Architecture L2797–L2801](ARCHITECTURE.md#L2797-L2801)
+  - [ ] 20.2.2 Measure OLTP workload — [Architecture L2803–L2807](ARCHITECTURE.md#L2803-L2807)
+  - [ ] 20.2.3 Measure OLAP workload — [Architecture L2809–L2813](ARCHITECTURE.md#L2809-L2813)
+  - [ ] 20.2.4 Measure memory and IO amplification — [Architecture L2815–L2819](ARCHITECTURE.md#L2815-L2819)
+  - [ ] 20.2.5 Measure recovery and maintenance cost — [Architecture L2821–L2825](ARCHITECTURE.md#L2821-L2825)
+  - [ ] 20.2.6 Compare baseline alternatives fairly — [Architecture L2827–L2831](ARCHITECTURE.md#L2827-L2831)
+  - [ ] 20.2.7 Publish reproducible reports — [Architecture L2833–L2837](ARCHITECTURE.md#L2833-L2837)
+
+## 21. Independent testing, fault and concurrency evidence
+
+- [ ] 21.1 Independent test architecture — [Architecture L2843–L2845](ARCHITECTURE.md#L2843-L2845)
+  - [ ] 21.1.1 Build unit and integration test harness — [Architecture L2847–L2851](ARCHITECTURE.md#L2847-L2851)
+  - [ ] 21.1.2 Build independent logical database model — [Architecture L2853–L2857](ARCHITECTURE.md#L2853-L2857)
+  - [ ] 21.1.3 Build byte worksheet fixtures — [Architecture L2859–L2863](ARCHITECTURE.md#L2859-L2863)
+  - [ ] 21.1.4 Build randomized differential workload — [Architecture L2865–L2869](ARCHITECTURE.md#L2865-L2869)
+  - [ ] 21.1.5 Build property tests — [Architecture L2871–L2875](ARCHITECTURE.md#L2871-L2875)
+  - [ ] 21.1.6 Build fuzz targets — [Architecture L2877–L2881](ARCHITECTURE.md#L2877-L2881)
+  - [ ] 21.1.7 Verify public package/API and cross-platform matrix — [Architecture L2883–L2887](ARCHITECTURE.md#L2883-L2887)
+
+- [ ] 21.2 Crash and fault injection harness — [Architecture L2889–L2891](ARCHITECTURE.md#L2889-L2891)
+  - [ ] 21.2.1 Define fault taxonomy and event trace — [Architecture L2893–L2897](ARCHITECTURE.md#L2893-L2897)
+  - [ ] 21.2.2 Implement subprocess crash controller — [Architecture L2899–L2903](ARCHITECTURE.md#L2899-L2903)
+  - [ ] 21.2.3 Implement filesystem fault simulator — [Architecture L2905–L2909](ARCHITECTURE.md#L2905-L2909)
+  - [ ] 21.2.4 Implement exhaustive bounded boundary matrix — [Architecture L2911–L2915](ARCHITECTURE.md#L2911-L2915)
+  - [ ] 21.2.5 Implement recovered state oracle — [Architecture L2917–L2921](ARCHITECTURE.md#L2917-L2921)
+  - [ ] 21.2.6 Implement repeated recovery verification — [Architecture L2923–L2927](ARCHITECTURE.md#L2923-L2927)
+  - [ ] 21.2.7 Publish failure artifacts and reproducibility — [Architecture L2929–L2933](ARCHITECTURE.md#L2929-L2933)
+
+- [ ] 21.3 Concurrency and isolation testing — [Architecture L2935–L2937](ARCHITECTURE.md#L2935-L2937)
+  - [ ] 21.3.1 Build schedule DSL and barrier harness — [Architecture L2939–L2943](ARCHITECTURE.md#L2939-L2943)
+  - [ ] 21.3.2 Encode isolation anomaly oracle — [Architecture L2945–L2949](ARCHITECTURE.md#L2945-L2949)
+  - [ ] 21.3.3 Test snapshot and index consistency — [Architecture L2951–L2955](ARCHITECTURE.md#L2951-L2955)
+  - [ ] 21.3.4 Test lock/latch/resource races — [Architecture L2957–L2961](ARCHITECTURE.md#L2957-L2961)
+  - [ ] 21.3.5 Test cross-engine and DDL concurrency — [Architecture L2963–L2967](ARCHITECTURE.md#L2963-L2967)
+  - [ ] 21.3.6 Publish deterministic and stress evidence separately — [Architecture L2969–L2973](ARCHITECTURE.md#L2969-L2973)
+
+## 22. Release and optional extensions
+
+- [ ] 22.1 Release, migration and interoperability evidence — [Architecture L2979–L2981](ARCHITECTURE.md#L2979-L2981)
+  - [ ] 22.1.1 Define release gate manifest — [Architecture L2983–L2987](ARCHITECTURE.md#L2983-L2987)
+  - [ ] 22.1.2 Require G1 clean reopen report — [Architecture L2989–L2993](ARCHITECTURE.md#L2989-L2993)
+  - [ ] 22.1.3 Require G2 crash durability report — [Architecture L2995–L2999](ARCHITECTURE.md#L2995-L2999)
+  - [ ] 22.1.4 Require G3 isolation report — [Architecture L3001–L3005](ARCHITECTURE.md#L3001-L3005)
+  - [ ] 22.1.5 Require G4 query and G5 engine reports — [Architecture L3007–L3011](ARCHITECTURE.md#L3007-L3011)
+  - [ ] 22.1.6 Define migration/compatibility matrix — [Architecture L3013–L3017](ARCHITECTURE.md#L3013-L3017)
+  - [ ] 22.1.7 Publish package and reproducible build only on authorization — [Architecture L3019–L3023](ARCHITECTURE.md#L3019-L3023)
+
+- [ ] 22.2 Long-term optional capabilities — [Architecture L3025–L3027](ARCHITECTURE.md#L3025-L3027)
+  - [ ] 22.2.1 Review embedded versus client/server deployment — [Architecture L3029–L3033](ARCHITECTURE.md#L3029-L3033)
+  - [ ] 22.2.2 Review replication and change capture — [Architecture L3035–L3039](ARCHITECTURE.md#L3035-L3039)
+  - [ ] 22.2.3 Review distributed transaction/sharding scope — [Architecture L3041–L3045](ARCHITECTURE.md#L3041-L3045)
+  - [ ] 22.2.4 Review extension/plugin ABI — [Architecture L3047–L3051](ARCHITECTURE.md#L3047-L3051)
+  - [ ] 22.2.5 Review materialized views and advanced query functions — [Architecture L3053–L3057](ARCHITECTURE.md#L3053-L3057)
+  - [ ] 22.2.6 Review advanced access/index extensions — [Architecture L3059–L3063](ARCHITECTURE.md#L3059-L3063)
+
+## 23. Open decision register
+
+- [ ] 23.1 Persistent database decision register — [Architecture L3069–L3071](ARCHITECTURE.md#L3069-L3071)
+  - [ ] 23.1.1 Resolve DBD-001 — Language/build and public core dependency — [Architecture L3073–L3077](ARCHITECTURE.md#L3073-L3077)
+  - [ ] 23.1.2 Resolve DBD-002 — Database file organization and magic/version — [Architecture L3079–L3083](ARCHITECTURE.md#L3079-L3083)
+  - [ ] 23.1.3 Resolve DBD-003 — Manifest and atomic root publication — [Architecture L3085–L3089](ARCHITECTURE.md#L3085-L3089)
+  - [ ] 23.1.4 Resolve DBD-004 — Filesystem and multiprocess policy — [Architecture L3091–L3095](ARCHITECTURE.md#L3091-L3095)
+  - [ ] 23.1.5 Resolve DBD-005 — Page size/header/kind and checksum grammar — [Architecture L3097–L3101](ARCHITECTURE.md#L3097-L3101)
+  - [ ] 23.1.6 Resolve DBD-006 — Allocator and reuse generation — [Architecture L3103–L3107](ARCHITECTURE.md#L3103-L3107)
+  - [ ] 23.1.7 Resolve DBD-007 — Slot and relocation grammar — [Architecture L3109–L3113](ARCHITECTURE.md#L3109-L3113)
+  - [ ] 23.1.8 Resolve DBD-008 — Overflow and LOB identity — [Architecture L3115–L3119](ARCHITECTURE.md#L3115-L3119)
+  - [ ] 23.1.9 Resolve DBD-009 — Buffer replacement and private spill — [Architecture L3121–L3125](ARCHITECTURE.md#L3121-L3125)
+  - [ ] 23.1.10 Resolve DBD-010 — Catalog root and schema identities — [Architecture L3127–L3131](ARCHITECTURE.md#L3127-L3131)
+  - [ ] 23.1.11 Resolve DBD-011 — Record identity and version descriptor — [Architecture L3133–L3137](ARCHITECTURE.md#L3133-L3137)
+  - [ ] 23.1.12 Resolve DBD-012 — Recovery/buffer algorithm — [Architecture L3139–L3143](ARCHITECTURE.md#L3139-L3143)
+  - [ ] 23.1.13 Resolve DBD-013 — WAL framing and LSN — [Architecture L3145–L3149](ARCHITECTURE.md#L3145-L3149)
+  - [ ] 23.1.14 Resolve DBD-014 — Durability modes and ACK semantics — [Architecture L3151–L3155](ARCHITECTURE.md#L3151-L3155)
+  - [ ] 23.1.15 Resolve DBD-015 — Torn page repair and recovery policy — [Architecture L3157–L3161](ARCHITECTURE.md#L3157-L3161)
+  - [ ] 23.1.16 Resolve DBD-016 — Checkpoint and reclamation — [Architecture L3163–L3167](ARCHITECTURE.md#L3163-L3167)
+  - [ ] 23.1.17 Resolve DBD-017 — Initial concurrency model — [Architecture L3169–L3173](ARCHITECTURE.md#L3169-L3173)
+  - [ ] 23.1.18 Resolve DBD-018 — MVCC version and snapshot semantics — [Architecture L3175–L3179](ARCHITECTURE.md#L3175-L3179)
+  - [ ] 23.1.19 Resolve DBD-019 — Isolation levels and conflicts — [Architecture L3181–L3185](ARCHITECTURE.md#L3181-L3185)
+  - [ ] 23.1.20 Resolve DBD-020 — Vacuum and snapshot retention — [Architecture L3187–L3191](ARCHITECTURE.md#L3187-L3191)
+  - [ ] 23.1.21 Resolve DBD-021 — Index comparator and key identity — [Architecture L3193–L3197](ARCHITECTURE.md#L3193-L3197)
+  - [ ] 23.1.22 Resolve DBD-022 — B+ tree and hash physical grammar — [Architecture L3199–L3203](ARCHITECTURE.md#L3199-L3203)
+  - [ ] 23.1.23 Resolve DBD-023 — Index build and schema cutover — [Architecture L3205–L3209](ARCHITECTURE.md#L3205-L3209)
+  - [ ] 23.1.24 Resolve DBD-024 — Constraint NULL and deferred policy — [Architecture L3211–L3215](ARCHITECTURE.md#L3211-L3215)
+  - [ ] 23.1.25 Resolve DBD-025 — DDL and migration policy — [Architecture L3217–L3221](ARCHITECTURE.md#L3217-L3221)
+  - [ ] 23.1.26 Resolve DBD-026 — Query language and expression semantics — [Architecture L3223–L3227](ARCHITECTURE.md#L3223-L3227)
+  - [ ] 23.1.27 Resolve DBD-027 — Planner/statistics and execution model — [Architecture L3229–L3233](ARCHITECTURE.md#L3229-L3233)
+  - [ ] 23.1.28 Resolve DBD-028 — COLOR/UUID/GRADIENT activation and index policy — [Architecture L3235–L3239](ARCHITECTURE.md#L3235-L3239)
+  - [ ] 23.1.29 Resolve DBD-029 — RowPage engine grammar — [Architecture L3241–L3245](ARCHITECTURE.md#L3241-L3245)
+  - [ ] 23.1.30 Resolve DBD-030 — Columnar engine grammar — [Architecture L3247–L3251](ARCHITECTURE.md#L3247-L3251)
+  - [ ] 23.1.31 Resolve DBD-031 — KV and SortedRun engine grammar — [Architecture L3253–L3257](ARCHITECTURE.md#L3253-L3257)
+  - [ ] 23.1.32 Resolve DBD-032 — Graph and time-series engine grammar — [Architecture L3259–L3263](ARCHITECTURE.md#L3259-L3263)
+  - [ ] 23.1.33 Resolve DBD-033 — Event/Sparse/Tensor engine scope — [Architecture L3265–L3269](ARCHITECTURE.md#L3265-L3269)
+  - [ ] 23.1.34 Resolve DBD-034 — Hybrid transaction coordinator — [Architecture L3271–L3275](ARCHITECTURE.md#L3271-L3275)
+  - [ ] 23.1.35 Resolve DBD-035 — Backup/restore and retention — [Architecture L3277–L3281](ARCHITECTURE.md#L3277-L3281)
+  - [ ] 23.1.36 Resolve DBD-036 — Security/permission and runtime boundary — [Architecture L3283–L3287](ARCHITECTURE.md#L3283-L3287)
+  - [ ] 23.1.37 Resolve DBD-037 — Encryption and key rotation — [Architecture L3289–L3293](ARCHITECTURE.md#L3289-L3293)
+  - [ ] 23.1.38 Resolve DBD-038 — Public API and ABI contract — [Architecture L3295–L3299](ARCHITECTURE.md#L3295-L3299)
+  - [ ] 23.1.39 Resolve DBD-039 — Memory and spill budget policy — [Architecture L3301–L3305](ARCHITECTURE.md#L3301-L3305)
+  - [ ] 23.1.40 Resolve DBD-040 — Benchmark methodology — [Architecture L3307–L3311](ARCHITECTURE.md#L3307-L3311)
+  - [ ] 23.1.41 Resolve DBD-041 — Independent fault model and evidence — [Architecture L3313–L3317](ARCHITECTURE.md#L3313-L3317)
+  - [ ] 23.1.42 Resolve DBD-042 — Concurrency and anomaly gate — [Architecture L3319–L3323](ARCHITECTURE.md#L3319-L3323)
+  - [ ] 23.1.43 Resolve DBD-043 — Release capability and migration matrix — [Architecture L3325–L3329](ARCHITECTURE.md#L3325-L3329)
+  - [ ] 23.1.44 Resolve DBD-044 — Future server/replication/distributed scope — [Architecture L3331–L3335](ARCHITECTURE.md#L3331-L3335)
+
+## 24. Historical requirements traceability
+
+- [x] 24.1 Historical design traceability 18–31 — [Architecture L3341–L3343](ARCHITECTURE.md#L3341-L3343)
+  - [x] 24.1.1 Map DESIGN §18 — RowPageDDM — baseline documentation/mapping — [Architecture L3345–L3349](ARCHITECTURE.md#L3345-L3349)
+  - [x] 24.1.2 Map DESIGN §19 — ColumnarDDM — baseline documentation/mapping — [Architecture L3351–L3355](ARCHITECTURE.md#L3351-L3355)
+  - [x] 24.1.3 Map DESIGN §20 — KeyValueDDM — baseline documentation/mapping — [Architecture L3357–L3361](ARCHITECTURE.md#L3357-L3361)
+  - [x] 24.1.4 Map DESIGN §21 — IndexDDM — baseline documentation/mapping — [Architecture L3363–L3367](ARCHITECTURE.md#L3363-L3367)
+  - [x] 24.1.5 Map DESIGN §22 — SortedRunDDM — baseline documentation/mapping — [Architecture L3369–L3373](ARCHITECTURE.md#L3369-L3373)
+  - [x] 24.1.6 Map DESIGN §23 — JournalDDM — baseline documentation/mapping — [Architecture L3375–L3379](ARCHITECTURE.md#L3375-L3379)
+  - [x] 24.1.7 Map DESIGN §24 — EventDDM — baseline documentation/mapping — [Architecture L3381–L3385](ARCHITECTURE.md#L3381-L3385)
+  - [x] 24.1.8 Map DESIGN §25 — GraphDDM — baseline documentation/mapping — [Architecture L3387–L3391](ARCHITECTURE.md#L3387-L3391)
+  - [x] 24.1.9 Map DESIGN §31 — SparseDDM — baseline documentation/mapping — [Architecture L3393–L3397](ARCHITECTURE.md#L3393-L3397)
+
+- [x] 24.2 Historical design traceability 32–49 — [Architecture L3399–L3401](ARCHITECTURE.md#L3399-L3401)
+  - [x] 24.2.1 Map DESIGN §32 — TimeSeriesDDM — baseline documentation/mapping — [Architecture L3403–L3407](ARCHITECTURE.md#L3403-L3407)
+  - [x] 24.2.2 Map DESIGN §33 — TensorDDM — baseline documentation/mapping — [Architecture L3409–L3413](ARCHITECTURE.md#L3409-L3413)
+  - [x] 24.2.3 Map DESIGN §43 — DDM Database Engine — Overall vision — baseline documentation/mapping — [Architecture L3415–L3419](ARCHITECTURE.md#L3415-L3419)
+  - [x] 24.2.4 Map DESIGN §44 — Database Catalog — baseline documentation/mapping — [Architecture L3421–L3425](ARCHITECTURE.md#L3421-L3425)
+  - [x] 24.2.5 Map DESIGN §45 — DDM DB storage engines — baseline documentation/mapping — [Architecture L3427–L3431](ARCHITECTURE.md#L3427-L3431)
+  - [x] 24.2.6 Map DESIGN §46 — Page Manager — baseline documentation/mapping — [Architecture L3433–L3437](ARCHITECTURE.md#L3433-L3437)
+  - [x] 24.2.7 Map DESIGN §47 — Record Manager — baseline documentation/mapping — [Architecture L3439–L3443](ARCHITECTURE.md#L3439-L3443)
+  - [x] 24.2.8 Map DESIGN §48 — Buffer Pool and Cache — baseline documentation/mapping — [Architecture L3445–L3449](ARCHITECTURE.md#L3445-L3449)
+  - [x] 24.2.9 Map DESIGN §49 — Transaction System — baseline documentation/mapping — [Architecture L3451–L3455](ARCHITECTURE.md#L3451-L3455)
+
+- [x] 24.3 Historical design traceability 50–58 — [Architecture L3457–L3459](ARCHITECTURE.md#L3457-L3459)
+  - [x] 24.3.1 Map DESIGN §50 — WAL and Recovery — baseline documentation/mapping — [Architecture L3461–L3465](ARCHITECTURE.md#L3461-L3465)
+  - [x] 24.3.2 Map DESIGN §51 — MVCC and Concurrency — baseline documentation/mapping — [Architecture L3467–L3471](ARCHITECTURE.md#L3467-L3471)
+  - [x] 24.3.3 Map DESIGN §52 — DDM DB Index Engine — baseline documentation/mapping — [Architecture L3473–L3477](ARCHITECTURE.md#L3473-L3477)
+  - [x] 24.3.4 Map DESIGN §53 — DDM Query Language — baseline documentation/mapping — [Architecture L3479–L3483](ARCHITECTURE.md#L3479-L3483)
+  - [x] 24.3.5 Map DESIGN §54 — Query Parser, Binder, and Planner — baseline documentation/mapping — [Architecture L3485–L3489](ARCHITECTURE.md#L3485-L3489)
+  - [x] 24.3.6 Map DESIGN §55 — Query Executor — baseline documentation/mapping — [Architecture L3491–L3495](ARCHITECTURE.md#L3491-L3495)
+  - [x] 24.3.7 Map DESIGN §56 — Database constraints and schema evolution — baseline documentation/mapping — [Architecture L3497–L3501](ARCHITECTURE.md#L3497-L3501)
+  - [x] 24.3.8 Map DESIGN §57 — Database file organization — baseline documentation/mapping — [Architecture L3503–L3507](ARCHITECTURE.md#L3503-L3507)
+  - [x] 24.3.9 Map DESIGN §58 — Database maintenance — baseline documentation/mapping — [Architecture L3509–L3513](ARCHITECTURE.md#L3509-L3513)
+
